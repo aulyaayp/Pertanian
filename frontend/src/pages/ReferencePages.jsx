@@ -1,0 +1,399 @@
+import { useState } from "react";
+import BackButton from "../components/BackButton.jsx";
+import CommodityBadge from "../components/CommodityBadge.jsx";
+import FarmerAvatar from "../components/FarmerAvatar.jsx";
+import StateFeedback from "../components/StateFeedback.jsx";
+import { CheckCircleIcon, ChevronRightIcon, HistoryIcon, LockIcon, LogoutIcon, UsersIcon, WrenchIcon } from "../components/Icons.jsx";
+import { formatDateTimeWib, formatIdr, formatShortDate } from "../utils/formatters.js";
+
+const cardClass = "rounded-2xl bg-white border border-[#ECECD9] p-3.5 shadow-[0_2px_8px_rgba(55,69,33,0.04)]";
+const primaryButtonClass = "w-full rounded-full bg-[#374521] text-white py-3 text-xs font-semibold hover:bg-[#2B3719] transition cursor-pointer";
+
+function PageHeading({ title, subtitle, onBack }) {
+  return (
+    <header className={onBack ? "flex items-center gap-3" : "space-y-1"}>
+      {onBack && <BackButton onClick={onBack} label="Kembali ke halaman sebelumnya" />}
+      <div className="min-w-0 space-y-1">
+        <h1 className="text-[22px] leading-tight font-bold tracking-tight text-[#374521]">{title}</h1>
+        {subtitle && <p className="text-[11px] leading-relaxed text-[#6B6E5C]">{subtitle}</p>}
+      </div>
+    </header>
+  );
+}
+
+function MenuItem({ title, subtitle, onClick, icon: Icon }) {
+  return (
+    <button type="button" onClick={onClick} className={`${cardClass} w-full flex items-center gap-3 text-left hover:border-[#AAA35D] transition cursor-pointer`}>
+      <span className="w-10 h-10 rounded-full bg-[#E8E7C4] text-[#374521] flex items-center justify-center shrink-0">
+        <Icon className="w-5 h-5" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-xs font-bold text-[#374521]">{title}</span>
+        <span className="block text-[10px] text-[#6B6E5C] mt-0.5">{subtitle}</span>
+      </span>
+      <ChevronRightIcon className="w-4 h-4 text-[#8E917F] shrink-0" />
+    </button>
+  );
+}
+
+export function MoreMenuPage({ user, onNavigate }) {
+  return (
+    <div className="space-y-4">
+      <PageHeading title="Menu Lainnya" subtitle="Akses data, laporan, dan pengaturan koperasi" />
+      <div className="space-y-2.5">
+        <MenuItem title="Persetujuan" subtitle="Daftar draf dan rencana terkunci" icon={CheckCircleIcon} onClick={() => onNavigate("approval")} />
+        <MenuItem title="Pembeli" subtitle="Daftar dan kebutuhan pembeli" icon={UsersIcon} onClick={() => onNavigate("directories", { section: "buyers" })} />
+        <MenuItem title="Penyedia dan Alat" subtitle="Tarif dan katalog sewa" icon={WrenchIcon} onClick={() => onNavigate("directories", { section: "equipment" })} />
+        <MenuItem title="Laporan dan Audit" subtitle="Aktivitas dan ringkasan koperasi" icon={HistoryIcon} onClick={() => onNavigate("reports")} />
+        <MenuItem title="Invoice" subtitle="Tagihan penjualan dan sewa" icon={LockIcon} onClick={() => onNavigate("invoices")} />
+        <MenuItem title="Akun Saya" subtitle={`${user.name} · ${user.roleLabel}`} icon={UsersIcon} onClick={() => onNavigate("account")} />
+      </div>
+    </div>
+  );
+}
+
+export function PricesPage({ marketPrices, onSaveManualPrice, onRefreshMarket, isSyncing, source, onBack }) {
+  const [period, setPeriod] = useState("Harian");
+  const [editingId, setEditingId] = useState(null);
+  const [priceValue, setPriceValue] = useState("");
+  const [sourceNote, setSourceNote] = useState("Survei Pasar Lokal");
+
+  const editPrice = (item) => {
+    setEditingId(item.id);
+    setPriceValue(String(item.pricePerKg));
+    setSourceNote("Survei Pasar Lokal");
+  };
+
+  const submitPrice = async (event) => {
+    event.preventDefault();
+    await onSaveManualPrice({ priceId: editingId, pricePerKg: Number(priceValue), sourceNote });
+    setEditingId(null);
+  };
+
+  const maxPrice = Math.max(...marketPrices.map((item) => item.pricePerKg || 1), 1);
+
+  return (
+    <div className="space-y-4">
+      <PageHeading title="Harga Pasar" subtitle={`Sumber acuan harga komoditas · ${source === "api" ? "Data terkini" : "Data contoh"}`} onBack={onBack} />
+      <div className="flex gap-2">
+        {["Harian", "30 hari", "90 hari"].map((item) => (
+          <button key={item} type="button" onClick={() => setPeriod(item)} className={`rounded-full px-4 py-2 text-[11px] font-semibold ${period === item ? "bg-[#374521] text-white" : "bg-white text-[#374521] border border-[#ECECD9]"}`}>
+            {item}
+          </button>
+        ))}
+      </div>
+      <section className="rounded-3xl bg-[#374521] p-4 text-white space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="text-xs font-bold">Perbandingan harga (Rp/kg)</h2>
+            <p className="text-[10px] text-white/70">Harga komoditas {period.toLowerCase()}</p>
+          </div>
+          <button type="button" disabled={isSyncing} onClick={onRefreshMarket} className="rounded-full bg-white/15 px-3 py-1.5 text-[10px] font-semibold disabled:opacity-60">
+            {isSyncing ? "Memuat…" : "Perbarui"}
+          </button>
+        </div>
+        <div className="h-28 grid grid-cols-6 items-end gap-2">
+          {marketPrices.slice(0, 6).map((item, index) => (
+            <div key={item.id} className="h-full flex flex-col items-center justify-end gap-1">
+              <div className={`w-full rounded-t-md ${index === 5 ? "bg-[#EFE842]" : "bg-[#AAA35D]"}`} style={{ height: `${Math.max(18, (item.pricePerKg / maxPrice) * 88)}%` }} />
+              <span className="w-full truncate text-center text-[8px] text-white/75">{item.shortName.split(" ")[0]}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+      <section className="space-y-2.5">
+        {marketPrices.map((item) => (
+          <article key={item.id} className={`${cardClass} flex items-center gap-2.5`}>
+            <CommodityBadge name={item.commodity} size="sm" />
+            <div className="min-w-0 flex-1">
+              <h3 className="text-xs font-bold text-[#374521] truncate">{item.shortName}</h3>
+              <p className="text-[10px] text-[#6B6E5C] truncate">
+                {item.source} · {formatShortDate(item.updatedAt)}
+              </p>
+            </div>
+            <div className="text-right shrink-0">
+              <p className="text-xs font-bold text-[#141414]">{formatIdr(item.pricePerKg)}</p>
+              <span className={`text-[9px] font-semibold ${item.isStale ? "text-[#B45309]" : "text-[#16794A]"}`}>{item.isStale ? "Perlu diperbarui" : "Terkini"}</span>
+            </div>
+            <button type="button" onClick={() => editPrice(item)} className="ml-1 rounded-full bg-[#E8E7C4] px-2.5 py-1.5 text-[9px] font-bold text-[#374521]">
+              Ubah
+            </button>
+          </article>
+        ))}
+      </section>
+      {editingId && (
+        <form onSubmit={submitPrice} className={`${cardClass} space-y-3`}>
+          <h2 className="text-sm font-bold text-[#374521]">Input Harga Manual</h2>
+          <label className="block text-[10px] text-[#6B6E5C]">
+            Harga per kg (Rp)
+            <input type="number" min="500" required value={priceValue} onChange={(event) => setPriceValue(event.target.value)} className="mt-1 w-full rounded-xl border border-[#E2E2D4] bg-[#F9F9F1] p-3 text-sm font-bold text-[#141414]" />
+          </label>
+          <label className="block text-[10px] text-[#6B6E5C]">
+            Sumber lokal
+            <input type="text" required value={sourceNote} onChange={(event) => setSourceNote(event.target.value)} className="mt-1 w-full rounded-xl border border-[#E2E2D4] bg-[#F9F9F1] p-3 text-sm text-[#141414]" />
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => setEditingId(null)} className="rounded-full bg-[#E8E7C4] py-3 text-xs font-semibold text-[#374521]">
+              Batal
+            </button>
+            <button type="submit" className={primaryButtonClass}>
+              Simpan harga
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
+export function InvoicesPage({ drafts, onNavigate, onBack }) {
+  const eligible = drafts.filter((draft) => draft.status === "approved");
+  return (
+    <div className="space-y-4">
+      <PageHeading title="Invoice" subtitle="Tagihan penjualan dan sewa yang sudah dikunci" onBack={onBack} />
+      {eligible.length === 0 ? (
+        <StateFeedback compact variant="search" title="Belum ada invoice" description="Invoice tersedia setelah rencana disetujui dan dikunci." primaryLabel="Lihat daftar draf" onPrimary={() => onNavigate("approval")} />
+      ) : (
+        eligible.map((draft) => (
+          <article key={draft.id} className={`${cardClass} min-h-56 flex flex-col`}>
+            <div className="flex items-start justify-between gap-2 border-b border-[#ECECD9] pb-3">
+              <div>
+                <p className="text-xs font-bold text-[#374521]">{draft.track === "A" ? "Invoice Penjualan" : "Invoice Sewa"}</p>
+                <p className="text-[10px] text-[#6B6E5C] mt-1">
+                  {draft.id} · {formatShortDate(draft.lockedPlan?.lockedAt || draft.updatedAt)}
+                </p>
+              </div>
+              <span className="rounded-full bg-[#E2F4EA] px-2.5 py-1 text-[9px] font-bold text-[#16794A]">Terkunci</span>
+            </div>
+            <div className="py-3 space-y-2 text-[11px]">
+              <p>
+                <span className="text-[#6B6E5C]">Kepada</span>
+                <br />
+                <strong className="text-[#141414]">{draft.track === "A" ? draft.matchedEntity.name : `${draft.farmerName} · ${draft.landBlockLabel}`}</strong>
+              </p>
+              <div className="flex justify-between gap-2">
+                <span className="text-[#6B6E5C]">{draft.title}</span>
+                <strong>{formatIdr(draft.track === "A" ? draft.calculation.netIncomeIdr : draft.calculation.totalCostIdr)}</strong>
+              </div>
+              {draft.track === "B" && (
+                <div className="flex justify-between">
+                  <span className="text-[#6B6E5C]">Uang muka</span>
+                  <span>{formatIdr(draft.calculation.downPaymentIdr)}</span>
+                </div>
+              )}
+            </div>
+            <div className="mt-auto flex items-center justify-between rounded-xl bg-[#E8E7C4] p-3 text-xs font-bold text-[#374521]">
+              <span>Total tagihan</span>
+              <span>{formatIdr(draft.track === "A" ? draft.calculation.netIncomeIdr : draft.calculation.totalCostIdr)}</span>
+            </div>
+            <button type="button" onClick={() => onNavigate("approval")} className="mt-3 rounded-full bg-[#374521] py-2.5 text-[10px] font-semibold text-white">
+              Lihat rencana terkunci
+            </button>
+          </article>
+        ))
+      )}
+    </div>
+  );
+}
+
+export function DirectoriesPage({ buyers, equipmentProviders, equipmentCatalog, initialSection = "buyers", onBack }) {
+  const [section, setSection] = useState(initialSection);
+  const sections = [
+    { id: "buyers", label: "Pembeli" },
+    { id: "providers", label: "Penyedia" },
+    { id: "equipment", label: "Alat" },
+  ];
+  return (
+    <div className="space-y-4">
+      <PageHeading
+        title={section === "buyers" ? "Daftar Pembeli" : section === "providers" ? "Penyedia dan Alat" : "Katalog Alat"}
+        subtitle={section === "buyers" ? "Nama, komoditas, dan kebutuhan pembeli" : "Data penyedia, tarif, dan ketersediaan alat"}
+        onBack={onBack}
+      />
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        {sections.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setSection(item.id)}
+            className={`rounded-full px-3.5 py-2 text-[10px] font-semibold whitespace-nowrap ${section === item.id ? "bg-[#374521] text-white" : "bg-white text-[#374521] border border-[#ECECD9]"}`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      {section === "buyers" &&
+        buyers.map((buyer) => (
+          <article key={buyer.id} className={`${cardClass} space-y-2`}>
+            <div className="flex justify-between gap-2">
+              <h2 className="text-xs font-bold text-[#374521]">{buyer.name}</h2>
+              <span className="text-[9px] text-[#6B6E5C]">{buyer.id}</span>
+            </div>
+            <p className="text-[10px] text-[#6B6E5C]">
+              {buyer.nib} · {buyer.phone} · {buyer.region}
+            </p>
+            <div className="rounded-xl bg-[#F9F9F1] p-2.5">
+              <p className="text-[10px] font-semibold text-[#141414]">{buyer.commodity}</p>
+              <p className="text-[10px] text-[#6B6E5C]">
+                Batas harga {formatIdr(buyer.maxPricePerKg)}/kg · {buyer.paymentTermDays} hari
+              </p>
+            </div>
+          </article>
+        ))}
+      {section === "providers" &&
+        equipmentProviders.map((provider) => (
+          <article key={provider.id} className={`${cardClass} space-y-1.5`}>
+            <h2 className="text-xs font-bold text-[#374521]">{provider.name}</h2>
+            <p className="text-[10px] text-[#6B6E5C]">
+              {provider.id} · {provider.phone}
+            </p>
+            <p className="text-[10px] text-[#6B6E5C]">
+              Wilayah {provider.region} · ★ {provider.rating}
+            </p>
+          </article>
+        ))}
+      {section === "equipment" &&
+        equipmentCatalog.map((equipment) => (
+          <article key={equipment.id} className={`${cardClass} flex items-start gap-3`}>
+            <CommodityBadge name={equipment.name} track="B" size="sm" />
+            <div className="min-w-0 flex-1">
+              <h2 className="text-xs font-bold text-[#374521]">
+                {equipment.type} · {equipment.providerName}
+              </h2>
+              <p className="text-[10px] text-[#141414] mt-1">{equipment.name}</p>
+              <p className="text-[10px] text-[#6B6E5C] mt-1">
+                {formatIdr(equipment.baseRateIdr)}/{equipment.billingUnit} · DP {equipment.downPaymentPct}%
+              </p>
+              <p className="text-[10px] text-[#6B6E5C] mt-1">{equipment.notes}</p>
+            </div>
+          </article>
+        ))}
+    </div>
+  );
+}
+
+export function ReportsPage({ drafts, farmersCount, auditLogs, onNavigate, onBack }) {
+  const approved = drafts.filter((draft) => draft.status === "approved").length;
+  const pending = drafts.filter((draft) => draft.status === "pending_approval").length;
+  return (
+    <div className="space-y-4">
+      <PageHeading title="Laporan" subtitle="Ringkasan aktivitas koperasi" onBack={onBack} />
+      <div className="grid grid-cols-2 gap-2.5">
+        <div className="rounded-2xl bg-[#E8E7C4] p-4">
+          <p className="text-2xl font-bold text-[#374521]">{farmersCount}</p>
+          <p className="text-[10px] text-[#6B6E5C]">Petani terdaftar</p>
+        </div>
+        <div className="rounded-2xl bg-[#FCECE0] p-4">
+          <p className="text-2xl font-bold text-[#374521]">{drafts.length}</p>
+          <p className="text-[10px] text-[#6B6E5C]">Total draf</p>
+        </div>
+        <div className="rounded-2xl bg-[#E2F4EA] p-4">
+          <p className="text-2xl font-bold text-[#16794A]">{approved}</p>
+          <p className="text-[10px] text-[#6B6E5C]">Terkunci</p>
+        </div>
+        <div className="rounded-2xl bg-[#FFF0DC] p-4">
+          <p className="text-2xl font-bold text-[#B45309]">{pending}</p>
+          <p className="text-[10px] text-[#6B6E5C]">Menunggu</p>
+        </div>
+      </div>
+      <section className={`${cardClass} space-y-3`}>
+        <div className="flex items-center justify-between">
+          <h2 className="text-xs font-bold text-[#374521]">Aktivitas terbaru</h2>
+          <span className="text-[10px] text-[#6B6E5C]">{auditLogs.length} catatan</span>
+        </div>
+        {auditLogs.slice(0, 3).map((entry) => (
+          <div key={entry.id} className="border-t border-[#F0F0DF] pt-2">
+            <p className="text-[11px] font-semibold text-[#141414]">{entry.reason}</p>
+            <p className="text-[9px] text-[#6B6E5C] mt-1">
+              {entry.actor} · {formatDateTimeWib(entry.timestamp)}
+            </p>
+          </div>
+        ))}
+        <button type="button" onClick={() => onNavigate("audit")} className="text-[10px] font-bold text-[#374521]">
+          Lihat Audit Log →
+        </button>
+      </section>
+    </div>
+  );
+}
+
+export function AccountPage({ user, cooperativeProfile, onLogout, onBack }) {
+  const fields = [
+    { label: "Nama", value: user.name },
+    { label: "Username", value: user.email },
+    { label: "Peran", value: user.roleLabel },
+    { label: "Koperasi", value: cooperativeProfile.name },
+    { label: "Wilayah", value: cooperativeProfile.region },
+  ];
+  return (
+    <div className="space-y-4">
+      <PageHeading title="Akun Saya" subtitle="Informasi akun pengurus koperasi" onBack={onBack} />
+      <div className={`${cardClass} space-y-3`}>
+        <div className="flex justify-center py-2">
+          <FarmerAvatar size="lg" />
+        </div>
+        {fields.map((field) => (
+          <div key={field.label} className="rounded-xl bg-[#F9F9F1] px-3 py-2">
+            <p className="text-[9px] text-[#6B6E5C]">{field.label}</p>
+            <p className="text-xs font-semibold text-[#374521] mt-0.5">{field.value}</p>
+          </div>
+        ))}
+      </div>
+      <button type="button" onClick={onLogout} className={`${primaryButtonClass} inline-flex items-center justify-center gap-2`}>
+        <LogoutIcon className="w-4 h-4" />
+        Keluar
+      </button>
+    </div>
+  );
+}
+
+export function NewsPage({ marketPrices, weatherForecast, equipmentCatalog, onBack }) {
+  const [category, setCategory] = useState("Semua");
+  const items = [
+    ...marketPrices.slice(0, 3).map((item) => ({
+      id: item.id,
+      category: "Harga",
+      title: `${item.shortName} ${item.changePct >= 0 ? "naik" : "turun"} ${Math.abs(item.changePct)}%`,
+      detail: `${formatIdr(item.pricePerKg)}/kg · ${item.source}`,
+      commodity: item.commodity,
+    })),
+    { id: "weather", category: "Cuaca", title: `Prakiraan ${weatherForecast.days[0]?.condition || "cuaca"} untuk wilayah tani`, detail: `Peluang hujan ${weatherForecast.days[0]?.rainChancePct ?? 0}% · BMKG`, commodity: "padi" },
+    {
+      id: "equipment",
+      category: "Alat",
+      title: `Persiapan sewa ${equipmentCatalog[0]?.type || "alat tani"} sebelum musim tanam`,
+      detail: equipmentCatalog[0]?.providerName || "Katalog alat koperasi",
+      commodity: equipmentCatalog[0]?.name || "traktor",
+    },
+  ];
+  const filteredItems = category === "Semua" ? items : items.filter((item) => item.category === category);
+  return (
+    <div className="space-y-4">
+      <PageHeading title="Berita Pertanian" subtitle="Informasi harga, cuaca, dan alat untuk kegiatan tani" onBack={onBack} />
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        {["Semua", "Harga", "Cuaca", "Alat"].map((item) => (
+          <button
+            key={item}
+            type="button"
+            onClick={() => setCategory(item)}
+            className={`rounded-full px-4 py-2 text-[10px] font-semibold ${category === item ? "bg-[#374521] text-white" : "bg-white text-[#374521] border border-[#ECECD9]"}`}
+          >
+            {item}
+          </button>
+        ))}
+      </div>
+      <div className="space-y-2.5">
+        {filteredItems.map((item) => (
+          <article key={item.id} className={`${cardClass} flex items-center gap-3`}>
+            <CommodityBadge name={item.commodity} track={item.category === "Alat" ? "B" : undefined} size="md" />
+            <div>
+              <p className="text-[9px] font-bold text-[#B45309]">{item.category.toUpperCase()} · CONTOH</p>
+              <h2 className="text-xs font-bold text-[#141414] mt-0.5">{item.title}</h2>
+              <p className="text-[10px] text-[#6B6E5C] mt-1">{item.detail}</p>
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
