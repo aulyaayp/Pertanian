@@ -1,19 +1,23 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import CommodityBadge from "../components/CommodityBadge.jsx";
 import FarmIllustration from "../components/FarmIllustration.jsx";
 import TanzoraLogo from "../components/TanzoraLogo.jsx";
-import { CheckCircleIcon, CloseIcon, CloudSunIcon, EditIcon, LogoutIcon, RefreshIcon, SearchIcon, TrendDownIcon, TrendUpIcon, UsersIcon, WrenchIcon } from "../components/Icons.jsx";
+import { CheckCircleIcon, CloseIcon, EditIcon, LogoutIcon, RefreshIcon, SearchIcon, TrendDownIcon, TrendUpIcon, UsersIcon, WrenchIcon } from "../components/Icons.jsx";
 import { formatIdr, formatPercent, formatShortDate, formatTimeWib } from "../utils/formatters.js";
+import { fetchBeritaPertanian } from "../services/api.js";
 
 /**
  * Halaman Beranda / Dashboard mengikuti `02 · Beranda dan Menu.png`
  * dan `11 · Panduan Desain.png`.
  * Seluruh props, state modal, dan handler data dipertahankan.
  */
-export default function DashboardPage({ user, cooperativeProfile, farmersCount, drafts, marketPrices, weatherForecast, exchangeRates, onNavigate, onRefreshMarket, onSaveManualPrice, isSyncing = false, source = "mock", onLogout }) {
+export default function DashboardPage({ user, cooperativeProfile, farmersCount, drafts, marketPrices, exchangeRates, onNavigate, onRefreshMarket, onSaveManualPrice, isSyncing = false, source = "mock", onLogout }) {
   const [editingPrice, setEditingPrice] = useState(null);
   const [manualValue, setManualValue] = useState("");
   const [manualSource, setManualSource] = useState("Survei Pasar Induk Lokal");
+  const [berita, setBerita] = useState([]);
+  const [beritaLoading, setBeritaLoading] = useState(true);
+  const [beritaError, setBeritaError] = useState("");
 
   const pendingDrafts = drafts.filter((d) => d.status === "pending_approval");
   const approvedDrafts = drafts.filter((d) => d.status === "approved");
@@ -37,6 +41,32 @@ export default function DashboardPage({ user, cooperativeProfile, farmersCount, 
     });
     setEditingPrice(null);
   };
+
+  useEffect(() => {
+    let isMounted = true;
+
+    fetchBeritaPertanian()
+      .then((items) => {
+        if (isMounted) setBerita(items);
+      })
+      .catch((error) => {
+        if (isMounted) setBeritaError(error?.message || "Berita gagal dimuat.");
+      })
+      .finally(() => {
+        if (isMounted) setBeritaLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  function formatBeritaDate(value) {
+    if (!value) return "Tanggal tidak tersedia";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "Tanggal tidak tersedia";
+    return new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric" }).format(date);
+  }
 
   return (
     <div className="space-y-4">
@@ -159,20 +189,36 @@ export default function DashboardPage({ user, cooperativeProfile, farmersCount, 
             Lihat semua
           </button>
         </div>
-        {marketPrices.slice(0, 1).map((item) => (
-          <button key={item.id} type="button" onClick={() => onNavigate("news")} className="w-full rounded-2xl bg-white border border-[#ECECD9] p-3 flex items-center gap-2.5 text-left shadow-[0_2px_8px_rgba(55,69,33,0.03)]">
-            <CommodityBadge name={item.commodity} size="sm" />
-            <span className="min-w-0">
-              <span className="block text-[9px] font-bold text-[#B45309]">HARGA · CONTOH</span>
-              <span className="block text-[11px] font-semibold text-[#141414]">
-                Harga {item.shortName.toLowerCase()} {item.changePct >= 0 ? "naik" : "turun"} pekan ini
+        {beritaLoading && (
+          <div role="status" className="rounded-2xl border border-[#ECECD9] bg-white p-3 text-xs text-[#6B6E5C]">
+            Memuat berita pertanian...
+          </div>
+        )}
+        {!beritaLoading && beritaError && (
+          <div role="alert" className="rounded-2xl border border-[#F1C7C7] bg-[#FDE8E8] p-3 text-xs text-[#9F2525]">
+            {beritaError}
+          </div>
+        )}
+        {!beritaLoading && !beritaError && berita.length === 0 && <div className="rounded-2xl border border-[#ECECD9] bg-white p-3 text-xs text-[#6B6E5C]">Belum ada berita pertanian untuk ditampilkan.</div>}
+        {!beritaLoading &&
+          !beritaError &&
+          berita.map((item, index) => (
+            <a
+              key={`${item.link || item.title}-${index}`}
+              href={item.link}
+              target="_blank"
+              rel="noreferrer"
+              className="w-full rounded-2xl bg-white border border-[#ECECD9] p-3 flex items-center gap-2.5 text-left shadow-[0_2px_8px_rgba(55,69,33,0.03)] hover:border-[#AAA35D] transition"
+            >
+              {item.thumbnail && <img src={item.thumbnail} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-xl object-cover bg-[#F4F2D3]" />}
+              <span className="min-w-0">
+                <span className="block text-[11px] font-semibold text-[#141414] line-clamp-2">{item.title}</span>
+                <span className="block text-[9px] text-[#6B6E5C] mt-1">
+                  {item.author || "Sumber tidak diketahui"} · {formatBeritaDate(item.pubDate)}
+                </span>
               </span>
-              <span className="block text-[9px] text-[#6B6E5C] mt-0.5">
-                {item.source} · {formatShortDate(item.updatedAt)}
-              </span>
-            </span>
-          </button>
-        ))}
+            </a>
+          ))}
       </section>
 
       {/* Dashboard Ringkasan 2x2 pastel cards */}
@@ -326,28 +372,6 @@ export default function DashboardPage({ user, cooperativeProfile, farmersCount, 
               </div>
             );
           })}
-        </div>
-      </section>
-
-      {/* Prakiraan Cuaca BMKG 3 Hari */}
-      <section className="space-y-2">
-        <div className="flex items-center justify-between gap-2 px-0.5">
-          <div className="flex items-center gap-1.5">
-            <CloudSunIcon className="w-4 h-4 text-[#5C7030]" />
-            <h2 className="text-sm font-bold text-[#141414]">Prakiraan Cuaca 3 Hari</h2>
-          </div>
-          <span className="text-[11px] text-[#6B6E5C]">BMKG</span>
-        </div>
-
-        <div className="grid grid-cols-3 gap-2">
-          {weatherForecast.days.map((day) => (
-            <div key={day.date} className="bg-white rounded-2xl border border-[#ECECD9] p-3 text-center space-y-1 shadow-[0_2px_8px_rgba(55,69,33,0.03)]">
-              <p className="text-[11px] font-bold text-[#141414]">{day.label}</p>
-              <p className="text-[10px] text-[#374521] font-semibold leading-tight">{day.condition}</p>
-              <p className="text-[10px] text-[#6B6E5C] tabular-nums">{day.tempC}</p>
-              <span className={`inline-block text-[9px] font-semibold px-2 py-0.5 rounded-full tabular-nums ${day.rainChancePct >= 60 ? "bg-[#FFF0DC] text-[#B45309]" : "bg-[#E2F4EA] text-[#16794A]"}`}>Hujan {day.rainChancePct}%</span>
-            </div>
-          ))}
         </div>
       </section>
 

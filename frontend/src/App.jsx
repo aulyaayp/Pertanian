@@ -325,7 +325,6 @@ export default function App() {
           farmersCount={data.farmers.length}
           drafts={data.drafts}
           marketPrices={data.marketPrices}
-          weatherForecast={data.weatherForecast}
           exchangeRates={data.exchangeRates}
           onNavigate={handleNavigate}
           onRefreshMarket={handleRefreshMarket}
