@@ -87,6 +87,15 @@ async function withFallback(endpoint, fallbackFn, options = {}) {
     };
   }
 
+  const localOnlyEndpoint = endpoint.startsWith("/drafts/") || endpoint.startsWith("/market/") || endpoint === "/farmers";
+  if (localOnlyEndpoint) {
+    return {
+      data: clone(fallbackFn()),
+      source: "mock",
+      fallbackReason: "Fitur operasional memakai penyimpanan demo lokal",
+    };
+  }
+
   try {
     const payload = await requestJson(endpoint, options);
     return { data: payload, source: "api", fallbackReason: null };
@@ -137,52 +146,57 @@ export function getSnapshot() {
 }
 
 /** Login Pengurus / Admin */
-export async function loginUser({ email, password, role }) {
-  return withFallback(
-    "/auth/login",
-    () => {
-      const matched = state.demoUsers.find((u) => u.email === email) || state.demoUsers.find((u) => u.role === role) || state.demoUsers[0];
-      return {
-        user: matched,
-        token: `demo-token-${matched.role}-${Date.now()}`,
-      };
+export async function loginUser({ email, password: _password, role }) {
+  const matched = state.demoUsers.find((u) => u.email === email) || state.demoUsers.find((u) => u.role === role) || state.demoUsers[0];
+
+  return {
+    data: {
+      user: matched,
+      token: `demo-token-${matched.role}-${Date.now()}`,
     },
-    { method: "POST", body: { email, password, role } },
-  );
+    source: "mock",
+    fallbackReason: null,
+  };
 }
 
-/** Muat seluruh data awal dashboard & modul */
+/** Muat seluruh data awal dashboard & sinkronkan kurs live bila tersedia. */
 export async function fetchAppBootstrap() {
-  return withFallback("/bootstrap", () => getSnapshot());
+  const snapshot = getSnapshot();
+
+  try {
+    const liveExchange = await fetchExchangeRate();
+    snapshot.exchangeRates = mapExchangeRates(liveExchange);
+    return { data: snapshot, source: "api", fallbackReason: null };
+  } catch (error) {
+    console.warn("[API Kurs] Menggunakan kurs demo:", error?.message || error);
+    return { data: snapshot, source: "mock", fallbackReason: error?.message || "Kurs live tidak tersedia" };
+  }
 }
 
-/** UC10: Simulasi tarik data pasar, cuaca BMKG, kurs BI & hitung ulang draf pending */
+/** UC10: Sinkronkan kurs live dari backend. */
 export async function refreshMarketData(actor = "Penjadwal Otomatis") {
-  return withFallback(
-    "/market/refresh",
-    () => {
-      const nowIso = new Date().toISOString();
-      state.exchangeRates.updatedAt = nowIso;
-      state.weatherForecast.updatedAt = nowIso;
-      state.marketPrices = state.marketPrices.map((item) => {
-        if (item.isStale) return item; // pertahankan contoh data basi agar demo peringatan tetap terlihat
-        return { ...item, updatedAt: nowIso };
-      });
-      appendAuditLog({
-        actor,
-        role: "penjadwal",
-        action: "perbarui_pasar",
-        decision: "info",
-        draftId: null,
-        version: 1,
-        farmerId: null,
-        farmerName: "-",
-        reason: "Sinkronisasi harga acuan, cuaca BMKG 3 hari, dan kurs BI selesai.",
-      });
-      return getSnapshot();
-    },
-    { method: "POST" },
-  );
+  try {
+    const liveExchange = await fetchExchangeRate();
+    state.exchangeRates = mapExchangeRates(liveExchange);
+    appendAuditLog({
+      actor,
+      role: "penjadwal",
+      action: "perbarui_pasar",
+      decision: "info",
+      draftId: null,
+      version: 1,
+      farmerId: null,
+      farmerName: "-",
+      reason: "Sinkronisasi kurs mata uang dari backend selesai.",
+    });
+    return { data: getSnapshot(), source: "api", fallbackReason: null };
+  } catch (error) {
+    return {
+      data: getSnapshot(),
+      source: "mock",
+      fallbackReason: error?.message || "Kurs live tidak tersedia",
+    };
+  }
 }
 
 /** UC7: Input harga pasar lokal manual (ketika data sumber basi/kosong) */
@@ -273,6 +287,18 @@ export async function createFarmer(payload, actor) {
 
 /** UC5: Susun draf rekomendasi Jalur A (Jual Panen) */
 export async function createDraftTrackA({ farmerId, landBlockLabel, inputs, actor }) {
+  let aiRecommendation = null;
+  try {
+    aiRecommendation = await recommendPricing({
+      commodity: inputs.commodity,
+      quantityKg: inputs.netWeightKg,
+      operationalCost: Number(inputs.productionCostIdr || 0) + Number(inputs.transportCostIdr || 0) + Number(inputs.sortingCostIdr || 0) + Number(inputs.packagingCostIdr || 0),
+      shelfLifeDays: inputs.shelfLifeDays,
+    });
+  } catch (error) {
+    console.warn("[API Gemini] Menggunakan rekomendasi lokal:", error?.message || error);
+  }
+
   return withFallback(
     "/drafts/sell",
     () => {
@@ -287,6 +313,18 @@ export async function createDraftTrackA({ farmerId, landBlockLabel, inputs, acto
         marketPrice,
         coopFeePctDefault: state.coopRules.coopFeePct,
       });
+
+      if (aiRecommendation) {
+        computed.calculation.breakEvenPricePerKg = aiRecommendation.safePricePerKg;
+        computed.calculation.targetPricePerKg = aiRecommendation.targetBuyerPricePerKg;
+        computed.calculation.farmerProfitIdr = Math.max(
+          0,
+          Math.round(
+            (aiRecommendation.targetBuyerPricePerKg - (Number(inputs.productionCostIdr || 0) + Number(inputs.transportCostIdr || 0) + Number(inputs.sortingCostIdr || 0) + Number(inputs.packagingCostIdr || 0)) / inputs.netWeightKg) *
+              inputs.netWeightKg,
+          ),
+        );
+      }
 
       const id = `DRF-A-${String(state.drafts.length + 1).padStart(3, "0")}`;
       const nowIso = new Date().toISOString();
@@ -304,11 +342,16 @@ export async function createDraftTrackA({ farmerId, landBlockLabel, inputs, acto
         agentName: "AgroSell AI Agent",
         confidence: computed.confidence,
         priority: Number(inputs.shelfLifeDays) <= 7 ? "high" : "medium",
-        priceSource: inputs.manualPriceUsed ? `Input Manual (${inputs.manualPriceSource || "Survei Lokal"})` : marketPrice?.source || "Harga Pasar Acuan",
+        priceSource: aiRecommendation ? "Google Gemini 3.5 Flash Lite" : inputs.manualPriceUsed ? `Input Manual (${inputs.manualPriceSource || "Survei Lokal"})` : marketPrice?.source || "Harga Pasar Acuan",
         priceUpdatedAt: inputs.manualPriceUsed ? nowIso : marketPrice?.updatedAt || nowIso,
         isPriceStale: !inputs.manualPriceUsed && Boolean(marketPrice?.isStale),
         warnings: computed.warnings,
-        reasoning: `Perhitungan titik impas Rp${computed.calculation.breakEvenPricePerKg.toLocaleString("id-ID")}/kg dibanding harga target Rp${computed.calculation.targetPricePerKg.toLocaleString("id-ID")}/kg menghasilkan estimasi keuntungan bersih Rp${computed.calculation.farmerProfitIdr.toLocaleString("id-ID")}.`,
+        reasoning:
+          aiRecommendation?.reasoning ||
+          `Perhitungan titik impas Rp${computed.calculation.breakEvenPricePerKg.toLocaleString("id-ID")}/kg dibanding harga target Rp${computed.calculation.targetPricePerKg.toLocaleString("id-ID")}/kg menghasilkan estimasi keuntungan bersih Rp${computed.calculation.farmerProfitIdr.toLocaleString("id-ID")}.`,
+        safePricePerKg: aiRecommendation?.safePricePerKg ?? null,
+        targetBuyerPricePerKg: aiRecommendation?.targetBuyerPricePerKg ?? null,
+        usdToIdr: aiRecommendation?.usdToIdr ?? null,
         inputs: clone(inputs),
         calculation: computed.calculation,
         matchedEntity: computed.matchedEntity,
@@ -613,6 +656,67 @@ export async function fetchBeritaPertanian(limit = 5) {
   return payload.data;
 }
 
+export async function fetchExchangeRate() {
+  const payload = await requestJson("/api/exchange-rate");
+  if (payload?.status !== "success" || !payload.data) {
+    throw new Error("Respons kurs dari server tidak valid");
+  }
+  return payload.data;
+}
+
+export async function recommendPricing({ commodity, quantityKg, operationalCost, shelfLifeDays }) {
+  const payload = await requestJson("/api/pricing/recommend", {
+    method: "POST",
+    body: { commodity, quantityKg, operationalCost, shelfLifeDays },
+  });
+  if (payload?.status !== "success" || !payload.data) {
+    throw new Error(payload?.message || "Gagal menghasilkan rekomendasi harga");
+  }
+  return payload.data;
+}
+
+export async function approvePricing({ id, decision, revisedPricePerKg }) {
+  const payload = await requestJson("/api/pricing/approve", {
+    method: "POST",
+    body: { id, decision, revisedPricePerKg },
+  });
+  if (payload?.status !== "success" || !payload.data) {
+    throw new Error(payload?.message || "Gagal menyimpan keputusan harga");
+  }
+  return payload.data;
+}
+
+function mapExchangeRates(data) {
+  const names = {
+    USD: "Dolar AS",
+    EUR: "Euro",
+    SGD: "Dolar Singapura",
+    MYR: "Ringgit Malaysia",
+    JPY: "Yen Jepang",
+    CNY: "Yuan Tiongkok",
+    GBP: "Pound Sterling",
+    AUD: "Dolar Australia",
+  };
+
+  const preferred = ["USD", "EUR", "SGD", "MYR", "JPY", "CNY", "GBP", "AUD"];
+  const rates = preferred
+    .filter((code) => Number.isFinite(Number(data.ratesToIdr?.[code])))
+    .map((code) => ({
+      code,
+      name: names[code],
+      rateToIdr: Number(data.ratesToIdr[code]),
+      changePct: 0,
+      direction: "flat",
+    }));
+
+  return {
+    base: "IDR",
+    source: data.source === "live" ? "Live API Kurs" : data.source === "cache" ? "Cache API Kurs" : "Fallback API Kurs",
+    updatedAt: data.updatedAt ? `${data.updatedAt}T00:00:00+07:00` : new Date().toISOString(),
+    rates,
+  };
+}
+
 export default {
   getApiBaseUrl,
   resetDemoData,
@@ -628,4 +732,7 @@ export default {
   decideDraft,
   markMessageSent,
   fetchBeritaPertanian,
+  fetchExchangeRate,
+  recommendPricing,
+  approvePricing,
 };

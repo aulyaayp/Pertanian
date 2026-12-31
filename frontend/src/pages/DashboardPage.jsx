@@ -3,7 +3,7 @@ import CommodityBadge from "../components/CommodityBadge.jsx";
 import FarmIllustration from "../components/FarmIllustration.jsx";
 import TanzoraLogo from "../components/TanzoraLogo.jsx";
 import { CheckCircleIcon, CloseIcon, EditIcon, LogoutIcon, RefreshIcon, SearchIcon, TrendDownIcon, TrendUpIcon, UsersIcon, WrenchIcon } from "../components/Icons.jsx";
-import { formatIdr, formatPercent, formatShortDate, formatTimeWib } from "../utils/formatters.js";
+import { formatIdr, formatPercent, formatShortDate } from "../utils/formatters.js";
 import { fetchBeritaPertanian } from "../services/api.js";
 
 /**
@@ -45,7 +45,7 @@ export default function DashboardPage({ user, cooperativeProfile, farmersCount, 
   useEffect(() => {
     let isMounted = true;
 
-    fetchBeritaPertanian()
+    fetchBeritaPertanian(1)
       .then((items) => {
         if (isMounted) setBerita(items);
       })
@@ -356,22 +356,19 @@ export default function DashboardPage({ user, cooperativeProfile, farmersCount, 
       {/* Kurs BI */}
       <section className="space-y-2">
         <div className="flex items-center justify-between gap-2 px-0.5">
-          <h2 className="text-sm font-bold text-[#141414]">Kurs BI Acuan</h2>
-          <span className="text-[11px] font-medium text-[#6B6E5C] tabular-nums">{formatTimeWib(exchangeRates.updatedAt)}</span>
+          <h2 className="text-sm font-bold text-[#141414]">Kurs Mata Uang Acuan</h2>
+          <span className="text-[11px] font-medium text-[#6B6E5C] tabular-nums">{exchangeRates.source || "API Kurs"}</span>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          {exchangeRates.rates.map((rate) => {
-            const isUp = rate.direction === "up";
-            return (
-              <div key={rate.code} className="bg-white rounded-2xl border border-[#ECECD9] px-3.5 py-2.5 shadow-[0_2px_8px_rgba(55,69,33,0.03)] flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-[11px] font-bold text-[#374521]">{rate.code}/IDR</p>
-                  <p className="text-xs font-bold text-[#141414] tabular-nums mt-0.5">{formatIdr(rate.rateToIdr, { allowDecimal: rate.code === "JPY" })}</p>
-                </div>
-                <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full tabular-nums ${isUp ? "bg-[#E2F4EA] text-[#16794A]" : "bg-[#FDE8E8] text-[#D83333]"}`}>{formatPercent(rate.changePct, { signed: true })}</span>
+          {exchangeRates.rates.map((rate) => (
+            <div key={rate.code} className="bg-white rounded-2xl border border-[#ECECD9] px-3.5 py-2.5 shadow-[0_2px_8px_rgba(55,69,33,0.03)] flex items-center justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-bold text-[#374521]">{rate.code}/IDR</p>
+                <p className="text-xs font-bold text-[#141414] tabular-nums mt-0.5">{formatIdr(rate.rateToIdr, { allowDecimal: rate.code === "JPY" })}</p>
               </div>
-            );
-          })}
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full tabular-nums bg-[#E8E7C4] text-[#374521]">IDR</span>
+            </div>
+          ))}
         </div>
       </section>
 
