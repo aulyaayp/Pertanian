@@ -295,7 +295,12 @@ app.get('/api/berita', async (req, res) => {
   }
 });
 
-// Jalankan server
-app.listen(PORT, () => {
-  console.log(`Server jalan di http://localhost:${PORT}`);
-});
+// Jalankan server di lokal saja
+if (process.env.NODE_ENV !== 'production') {
+  app.listen(PORT, () => {
+    console.log(`Server jalan di http://localhost:${PORT}`);
+  });
+}
+
+// Wajib ada untuk Vercel
+module.exports = app;
