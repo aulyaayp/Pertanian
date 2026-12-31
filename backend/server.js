@@ -1,0 +1,301 @@
+require('dotenv').config();
+const express = require('express');
+const cors = require('cors');
+
+const app = express();
+const PORT = process.env.PORT || 8000;
+
+// Izinkan akses dari frontend temanmu
+app.use(cors({
+  origin: process.env.FRONTEND_URL || '*'
+}));
+app.use(express.json());
+
+const { Pool } = require('pg');
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: { rejectUnauthorized: false }
+});
+
+// Import dan inisialisasi SDK Gemini
+const { GoogleGenAI } = require('@google/genai');
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+
+// Penyimpanan sementara (cache multi-kurs, 15 menit)
+let cacheKurs = {
+  usdToIdr: 16000,
+  ratesToIdr: {
+    USD: 16000,
+    EUR: 17500,
+    SGD: 12000,
+    MYR: 3600,
+    JPY: 105,
+    CNY: 2200,
+    GBP: 20500,
+    AUD: 10500
+  },
+  updatedAt: null,
+  terakhirUpdate: 0
+};
+
+// Daftar mata uang asing yang mau diambil
+const MATA_UANG_TARGET = ['USD', 'EUR', 'SGD', 'MYR', 'JPY', 'CNY', 'GBP', 'AUD'];
+
+// Fungsi ambil banyak kurs sekaligus ke IDR (Frankfurter API)
+async function getKursOtomatis() {
+  const sekarang = Date.now();
+  const limaBelasMenit = 15 * 60 * 1000;
+
+  if (cacheKurs.updatedAt && (sekarang - cacheKurs.terakhirUpdate < limaBelasMenit)) {
+    return {
+      usdToIdr: cacheKurs.usdToIdr,
+      ratesToIdr: cacheKurs.ratesToIdr,
+      updatedAt: cacheKurs.updatedAt,
+      source: 'cache'
+    };
+  }
+
+  try {
+    const toParam = MATA_UANG_TARGET.join(',');
+    const res = await fetch(`https://api.frankfurter.app/latest?from=IDR&to=${toParam}`);
+    const data = await res.json();
+
+    const ratesToIdr = {};
+    for (const [kode, nilaiDariIdr] of Object.entries(data.rates)) {
+      // Balik nilainya: 1 USD/EUR/SGD/... = berapa IDR
+      ratesToIdr[kode] = Math.round(1 / nilaiDariIdr);
+    }
+
+    cacheKurs = {
+      usdToIdr: ratesToIdr.USD || cacheKurs.usdToIdr,
+      ratesToIdr,
+      updatedAt: data.date,
+      terakhirUpdate: sekarang
+    };
+
+    return {
+      usdToIdr: cacheKurs.usdToIdr,
+      ratesToIdr: cacheKurs.ratesToIdr,
+      updatedAt: cacheKurs.updatedAt,
+      source: 'live'
+    };
+  } catch (err) {
+    return {
+      usdToIdr: cacheKurs.usdToIdr,
+      ratesToIdr: cacheKurs.ratesToIdr,
+      updatedAt: cacheKurs.updatedAt || 'default',
+      source: 'fallback'
+    };
+  }
+}
+
+// 1. Cek server hidup
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'success', message: 'Backend jalan!' });
+});
+
+// 2. Ambil multi-kurs ke IDR
+app.get('/api/exchange-rate', async (req, res) => {
+  const data = await getKursOtomatis();
+  res.json({ status: 'success', data });
+});
+
+// 3. Rekomendasi harga AI (Gemini API + simpan ke PostgreSQL)
+app.post('/api/pricing/recommend', async (req, res) => {
+  const { commodity, quantityKg, operationalCost, shelfLifeDays } = req.body;
+
+  if (!commodity || !quantityKg || !operationalCost || !shelfLifeDays) {
+    return res.status(400).json({
+      status: 'error',
+      message: 'Data panen belum lengkap.'
+    });
+  }
+
+  try {
+    const kurs = await getKursOtomatis();
+    const modalPerKg = operationalCost / quantityKg;
+
+    const prompt = `
+Kamu adalah Agen AI Ahli Penetapan Harga Pertanian B2B di Indonesia.
+Analisis data panen berikut dan berikan rekomendasi harga jual per kilogram dalam Rupiah (IDR):
+- Komoditas: ${commodity}
+- Jumlah Panen: ${quantityKg} kg
+- Total Biaya Operasional: Rp ${operationalCost} (Modal bersih sekitar Rp ${Math.round(modalPerKg)}/kg)
+- Sisa Umur Simpan (sebelum busuk): ${shelfLifeDays} hari
+- Kurs USD/IDR saat ini: Rp ${kurs.usdToIdr}
+
+Aturan analisis:
+1. safePricePerKg: Harga batas bawah aman agar petani tetap untung (minimal di atas modal bersih Rp ${Math.round(modalPerKg)}/kg, pertimbangkan urgensi sisa umur simpan).
+2. targetBuyerPricePerKg: Harga penawaran ideal untuk pembeli B2B (di atas safePricePerKg, realistis di pasar Indonesia).
+3. reasoning: Penjelasan singkat, padat, dan logis dalam bahasa Indonesia (2-3 kalimat) yang menyebutkan pertimbangan modal, sisa umur simpan, dan kurs saat ini.
+
+Balas HANYA dalam format JSON murni dengan struktur persis seperti ini (tanpa teks tambahan, tanpa markdown \`\`\`json):
+{
+  "safePricePerKg": 0,
+  "targetBuyerPricePerKg": 0,
+  "reasoning": "..."
+}
+`;
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-3.5-flash-lite',
+      contents: prompt,
+      config: {
+        responseMimeType: 'application/json'
+      }
+    });
+
+    const aiResult = JSON.parse(response.text);
+    const safePricePerKg = Math.round(Number(aiResult.safePricePerKg));
+    const targetBuyerPricePerKg = Math.round(Number(aiResult.targetBuyerPricePerKg));
+    const reasoning = aiResult.reasoning;
+
+    const id = Date.now().toString();
+    const date = new Date().toISOString().split('T')[0];
+
+    await pool.query(
+      `INSERT INTO pricing_history 
+        (id, date, commodity, quantity_kg, operational_cost, shelf_life_days, usd_to_idr, safe_price_per_kg, target_buyer_price_per_kg, reasoning, decision)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'PENDING')`,
+      [id, date, commodity, Number(quantityKg), Number(operationalCost), Number(shelfLifeDays), kurs.usdToIdr, safePricePerKg, targetBuyerPricePerKg, reasoning]
+    );
+
+    res.json({
+      status: 'success',
+      data: {
+        id,
+        usdToIdr: kurs.usdToIdr,
+        safePricePerKg,
+        targetBuyerPricePerKg,
+        reasoning
+      }
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ status: 'error', message: 'Gagal menghasilkan rekomendasi harga dari AI.' });
+  }
+});
+
+// 4. Keputusan pengurus (update di PostgreSQL)
+app.post('/api/pricing/approve', async (req, res) => {
+  const { id, decision, revisedPricePerKg } = req.body;
+
+  if (!id || !decision) {
+    return res.status(400).json({ status: 'error', message: 'Field id dan decision wajib diisi.' });
+  }
+
+  try {
+    const result = await pool.query(
+      `UPDATE pricing_history 
+       SET decision = $1, revised_price_per_kg = $2 
+       WHERE id = $3 
+       RETURNING *`,
+      [decision, revisedPricePerKg != null ? Number(revisedPricePerKg) : null, id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(400).json({ status: 'error', message: 'Data tidak ditemukan.' });
+    }
+
+    const row = result.rows[0];
+    res.json({
+      status: 'success',
+      data: {
+        id: row.id,
+        date: row.date,
+        commodity: row.commodity,
+        quantityKg: row.quantity_kg,
+        operationalCost: Number(row.operational_cost),
+        shelfLifeDays: row.shelf_life_days,
+        usdToIdr: Number(row.usd_to_idr),
+        safePricePerKg: row.safe_price_per_kg,
+        targetBuyerPricePerKg: row.target_buyer_price_per_kg,
+        reasoning: row.reasoning,
+        decision: row.decision,
+        revisedPricePerKg: row.revised_price_per_kg
+      }
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ status: 'error', message: 'Gagal memperbarui keputusan di database.' });
+  }
+});
+
+// 5. Riwayat rekomendasi (ambil dari PostgreSQL)
+app.get('/api/history', async (req, res) => {
+  try {
+    const result = await pool.query('SELECT * FROM pricing_history ORDER BY id DESC');
+    const data = result.rows.map(row => ({
+      id: row.id,
+      date: row.date,
+      commodity: row.commodity,
+      quantityKg: row.quantity_kg,
+      operationalCost: Number(row.operational_cost),
+      shelfLifeDays: row.shelf_life_days,
+      usdToIdr: Number(row.usd_to_idr),
+      safePricePerKg: row.safe_price_per_kg,
+      targetBuyerPricePerKg: row.target_buyer_price_per_kg,
+      reasoning: row.reasoning,
+      decision: row.decision,
+      revisedPricePerKg: row.revised_price_per_kg
+    }));
+
+    res.json({ status: 'success', data });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ status: 'error', message: 'Gagal mengambil riwayat dari database.' });
+  }
+});
+
+// Cache berita sementara (1 jam)
+let cacheBerita = { items: [], terakhirUpdate: 0 };
+
+// 6. Ambil Berita Pertanian Indonesia
+app.get('/api/berita', async (req, res) => {
+  const limit = parseInt(req.query.limit, 10) || 5;
+  const sekarang = Date.now();
+  const satuJam = 60 * 60 * 1000;
+
+  if (cacheBerita.items.length > 0 && (sekarang - cacheBerita.terakhirUpdate < satuJam)) {
+    return res.json({
+      status: 'success',
+      source: 'cache',
+      data: cacheBerita.items.slice(0, limit)
+    });
+  }
+
+  try {
+    const rssUrl = encodeURIComponent('https://news.google.com/rss/search?q=pertanian+indonesia&hl=id&gl=ID&ceid=ID:id');
+    const url = `https://api.rss2json.com/v1/api.json?rss_url=${rssUrl}`;
+
+    const response = await fetch(url);
+    const json = await response.json();
+
+    const formatted = (json.items || []).map(item => ({
+      title: item.title,
+      link: item.link,
+      pubDate: item.pubDate,
+      thumbnail: item.thumbnail || null,
+      author: item.author || 'Google News'
+    }));
+
+    cacheBerita = { items: formatted, terakhirUpdate: sekarang };
+
+    res.json({
+      status: 'success',
+      source: 'live',
+      data: formatted.slice(0, limit)
+    });
+  } catch (err) {
+    res.status(500).json({
+      status: 'error',
+      message: 'Gagal mengambil berita pertanian.'
+    });
+  }
+});
+
+// Jalankan server
+app.listen(PORT, () => {
+  console.log(`Server jalan di http://localhost:${PORT}`);
+});
