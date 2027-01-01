@@ -7,10 +7,22 @@ const { timingSafeEqual } = require("node:crypto");
 const app = express();
 const PORT = process.env.PORT || 8000;
 
-// Izinkan akses dari frontend temanmu
+// Allow the configured frontend and local Vite development origins.
+const configuredOrigins = (process.env.FRONTEND_URL || "")
+  .split(",")
+  .map((origin) => origin.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
+const localDevelopmentOrigin = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL || "*",
+    origin(origin, callback) {
+      const allowed = !origin || configuredOrigins.length === 0 || configuredOrigins.includes("*") || configuredOrigins.includes(origin) || localDevelopmentOrigin.test(origin);
+      callback(allowed ? null : new Error("Origin tidak diizinkan oleh kebijakan CORS."), allowed);
+    },
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    optionsSuccessStatus: 204,
   }),
 );
 app.use(express.json());
@@ -21,10 +33,6 @@ const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: { rejectUnauthorized: false },
 });
-
-// Import dan inisialisasi SDK Gemini
-const { GoogleGenAI } = require("@google/genai");
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 // Penyimpanan sementara (cache multi-kurs, 15 menit)
 let cacheKurs = {
@@ -61,13 +69,6 @@ async function getKursOtomatis() {
   }
 
   try {
-<<<<<<< HEAD
-=======
-    const toParam = MATA_UANG_TARGET.join(",");
-    const res = await fetch(`https://api.frankfurter.app/latest?from=IDR&to=${toParam}`);
-    const data = await res.json();
-
->>>>>>> feat/daftar-akun-dan-draf-db
     const ratesToIdr = {};
     let updatedAt = null;
 
@@ -77,19 +78,14 @@ async function getKursOtomatis() {
         const data = await res.json();
         ratesToIdr[kode] = Math.round(data.rates.IDR);
         if (!updatedAt) updatedAt = data.date;
-      })
+      }),
     );
 
     cacheKurs = {
       usdToIdr: ratesToIdr.USD || cacheKurs.usdToIdr,
       ratesToIdr,
-<<<<<<< HEAD
       updatedAt: updatedAt || cacheKurs.updatedAt,
-      terakhirUpdate: sekarang
-=======
-      updatedAt: data.date,
       terakhirUpdate: sekarang,
->>>>>>> feat/daftar-akun-dan-draf-db
     };
 
     return {
@@ -131,6 +127,12 @@ app.post("/api/pricing/recommend", async (req, res) => {
   }
 
   try {
+    if (!process.env.GEMINI_API_KEY) {
+      return res.status(503).json({ status: "error", message: "Layanan rekomendasi AI belum dikonfigurasi." });
+    }
+
+    const { GoogleGenAI } = require("@google/genai");
+    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
     const kurs = await getKursOtomatis();
     const modalPerKg = operationalCost / quantityKg;
 
@@ -360,10 +362,16 @@ app.post("/api/auth/register", async (req, res) => {
 // 8. Login (pakai username & password)
 app.post("/api/auth/login", async (req, res) => {
   const { username, email, password } = req.body;
-  const identifier = String(email || username || "").trim();
+  const identifier = String(email || username || "")
+    .trim()
+    .toLowerCase();
 
   if (!identifier || !password) {
     return res.status(400).json({ status: "error", message: "Email/username dan kata sandi wajib diisi." });
+  }
+
+  if (!process.env.DATABASE_URL) {
+    return res.status(503).json({ status: "error", message: "Database belum dikonfigurasi. Atur DATABASE_URL pada backend." });
   }
 
   try {
@@ -517,8 +525,8 @@ app.patch("/api/admin/users/:id/approve", async (req, res) => {
   }
 });
 
-// Jalankan server di lokal saja
-if (process.env.NODE_ENV !== "production") {
+// Listen only when this file is executed directly; serverless hosts import the app.
+if (require.main === module && process.env.NODE_ENV !== "production") {
   app.listen(PORT, () => {
     console.log(`Server jalan di http://localhost:${PORT}`);
   });
