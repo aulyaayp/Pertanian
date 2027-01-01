@@ -147,7 +147,7 @@ export default function ApprovalPage({ equipmentCatalog, onMarkSent, onCopyText,
         {onBack && <BackButton onClick={onBack} label="Kembali ke halaman sebelumnya" />}
         <div className="min-w-0 space-y-1">
           <h2 className="text-[24px] font-bold tracking-tight text-[#141414] leading-tight">Daftar Draf</h2>
-          <p className="text-xs text-[#6B6E5C]">Tinjau rekomendasi agen AI sebelum rencana dikunci · Human-in-the-Loop</p>
+          <p className="text-xs text-[#6B6E5C]">Tinjau rekomendasi agen AI sebelum rencana dikunci</p>
         </div>
       </div>
 
