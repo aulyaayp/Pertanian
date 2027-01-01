@@ -1,29 +1,26 @@
-require("dotenv").config();
-const express = require("express");
-const cors = require("cors");
+require('dotenv').config();
+const express = require('express');
+const cors = require('cors');
+const bcrypt = require('bcryptjs');
 
 const app = express();
 const PORT = process.env.PORT || 8000;
 
-// CORS terbuka untuk semua origin agar frontend lokal maupun deployment dapat mengakses API.
-app.use(
-  cors({
-    origin: "*",
-    methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "Accept"],
-  }),
-);
+// Izinkan akses dari frontend temanmu
+app.use(cors({
+  origin: process.env.FRONTEND_URL || '*'
+}));
 app.use(express.json());
 
-const { Pool } = require("pg");
+const { Pool } = require('pg');
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false },
+  ssl: { rejectUnauthorized: false }
 });
 
 // Import dan inisialisasi SDK Gemini
-const { GoogleGenAI } = require("@google/genai");
+const { GoogleGenAI } = require('@google/genai');
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 // Penyimpanan sementara (cache multi-kurs, 15 menit)
@@ -37,31 +34,31 @@ let cacheKurs = {
     JPY: 105,
     CNY: 2200,
     GBP: 20500,
-    AUD: 10500,
+    AUD: 10500
   },
   updatedAt: null,
-  terakhirUpdate: 0,
+  terakhirUpdate: 0
 };
 
 // Daftar mata uang asing yang mau diambil
-const MATA_UANG_TARGET = ["USD", "EUR", "SGD", "MYR", "JPY", "CNY", "GBP", "AUD"];
+const MATA_UANG_TARGET = ['USD', 'EUR', 'SGD', 'MYR', 'JPY', 'CNY', 'GBP', 'AUD'];
 
 // Fungsi ambil banyak kurs sekaligus ke IDR (Frankfurter API)
 async function getKursOtomatis() {
   const sekarang = Date.now();
   const limaBelasMenit = 15 * 60 * 1000;
 
-  if (cacheKurs.updatedAt && sekarang - cacheKurs.terakhirUpdate < limaBelasMenit) {
+  if (cacheKurs.updatedAt && (sekarang - cacheKurs.terakhirUpdate < limaBelasMenit)) {
     return {
       usdToIdr: cacheKurs.usdToIdr,
       ratesToIdr: cacheKurs.ratesToIdr,
       updatedAt: cacheKurs.updatedAt,
-      source: "cache",
+      source: 'cache'
     };
   }
 
   try {
-    const toParam = MATA_UANG_TARGET.join(",");
+    const toParam = MATA_UANG_TARGET.join(',');
     const res = await fetch(`https://api.frankfurter.app/latest?from=IDR&to=${toParam}`);
     const data = await res.json();
 
@@ -75,44 +72,44 @@ async function getKursOtomatis() {
       usdToIdr: ratesToIdr.USD || cacheKurs.usdToIdr,
       ratesToIdr,
       updatedAt: data.date,
-      terakhirUpdate: sekarang,
+      terakhirUpdate: sekarang
     };
 
     return {
       usdToIdr: cacheKurs.usdToIdr,
       ratesToIdr: cacheKurs.ratesToIdr,
       updatedAt: cacheKurs.updatedAt,
-      source: "live",
+      source: 'live'
     };
   } catch (err) {
     return {
       usdToIdr: cacheKurs.usdToIdr,
       ratesToIdr: cacheKurs.ratesToIdr,
-      updatedAt: cacheKurs.updatedAt || "default",
-      source: "fallback",
+      updatedAt: cacheKurs.updatedAt || 'default',
+      source: 'fallback'
     };
   }
 }
 
 // 1. Cek server hidup
-app.get("/api/health", (req, res) => {
-  res.json({ status: "success", message: "Backend jalan!" });
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'success', message: 'Backend jalan!' });
 });
 
 // 2. Ambil multi-kurs ke IDR
-app.get("/api/exchange-rate", async (req, res) => {
+app.get('/api/exchange-rate', async (req, res) => {
   const data = await getKursOtomatis();
-  res.json({ status: "success", data });
+  res.json({ status: 'success', data });
 });
 
 // 3. Rekomendasi harga AI (Gemini API + simpan ke PostgreSQL)
-app.post("/api/pricing/recommend", async (req, res) => {
+app.post('/api/pricing/recommend', async (req, res) => {
   const { commodity, quantityKg, operationalCost, shelfLifeDays } = req.body;
 
   if (!commodity || !quantityKg || !operationalCost || !shelfLifeDays) {
     return res.status(400).json({
-      status: "error",
-      message: "Data panen belum lengkap.",
+      status: 'error',
+      message: 'Data panen belum lengkap.'
     });
   }
 
@@ -143,11 +140,11 @@ Balas HANYA dalam format JSON murni dengan struktur persis seperti ini (tanpa te
 `;
 
     const response = await ai.models.generateContent({
-      model: "gemini-3.5-flash-lite",
+      model: 'gemini-3.5-flash-lite',
       contents: prompt,
       config: {
-        responseMimeType: "application/json",
-      },
+        responseMimeType: 'application/json'
+      }
     });
 
     const aiResult = JSON.parse(response.text);
@@ -156,37 +153,37 @@ Balas HANYA dalam format JSON murni dengan struktur persis seperti ini (tanpa te
     const reasoning = aiResult.reasoning;
 
     const id = Date.now().toString();
-    const date = new Date().toISOString().split("T")[0];
+    const date = new Date().toISOString().split('T')[0];
 
     await pool.query(
       `INSERT INTO pricing_history 
         (id, date, commodity, quantity_kg, operational_cost, shelf_life_days, usd_to_idr, safe_price_per_kg, target_buyer_price_per_kg, reasoning, decision)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'PENDING')`,
-      [id, date, commodity, Number(quantityKg), Number(operationalCost), Number(shelfLifeDays), kurs.usdToIdr, safePricePerKg, targetBuyerPricePerKg, reasoning],
+      [id, date, commodity, Number(quantityKg), Number(operationalCost), Number(shelfLifeDays), kurs.usdToIdr, safePricePerKg, targetBuyerPricePerKg, reasoning]
     );
 
     res.json({
-      status: "success",
+      status: 'success',
       data: {
         id,
         usdToIdr: kurs.usdToIdr,
         safePricePerKg,
         targetBuyerPricePerKg,
-        reasoning,
-      },
+        reasoning
+      }
     });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ status: "error", message: "Gagal menghasilkan rekomendasi harga dari AI." });
+    res.status(500).json({ status: 'error', message: 'Gagal menghasilkan rekomendasi harga dari AI.' });
   }
 });
 
 // 4. Keputusan pengurus (update di PostgreSQL)
-app.post("/api/pricing/approve", async (req, res) => {
+app.post('/api/pricing/approve', async (req, res) => {
   const { id, decision, revisedPricePerKg } = req.body;
 
   if (!id || !decision) {
-    return res.status(400).json({ status: "error", message: "Field id dan decision wajib diisi." });
+    return res.status(400).json({ status: 'error', message: 'Field id dan decision wajib diisi.' });
   }
 
   try {
@@ -195,16 +192,16 @@ app.post("/api/pricing/approve", async (req, res) => {
        SET decision = $1, revised_price_per_kg = $2 
        WHERE id = $3 
        RETURNING *`,
-      [decision, revisedPricePerKg != null ? Number(revisedPricePerKg) : null, id],
+      [decision, revisedPricePerKg != null ? Number(revisedPricePerKg) : null, id]
     );
 
     if (result.rows.length === 0) {
-      return res.status(400).json({ status: "error", message: "Data tidak ditemukan." });
+      return res.status(400).json({ status: 'error', message: 'Data tidak ditemukan.' });
     }
 
     const row = result.rows[0];
     res.json({
-      status: "success",
+      status: 'success',
       data: {
         id: row.id,
         date: row.date,
@@ -217,20 +214,20 @@ app.post("/api/pricing/approve", async (req, res) => {
         targetBuyerPricePerKg: row.target_buyer_price_per_kg,
         reasoning: row.reasoning,
         decision: row.decision,
-        revisedPricePerKg: row.revised_price_per_kg,
-      },
+        revisedPricePerKg: row.revised_price_per_kg
+      }
     });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ status: "error", message: "Gagal memperbarui keputusan di database." });
+    res.status(500).json({ status: 'error', message: 'Gagal memperbarui keputusan di database.' });
   }
 });
 
 // 5. Riwayat rekomendasi (ambil dari PostgreSQL)
-app.get("/api/history", async (req, res) => {
+app.get('/api/history', async (req, res) => {
   try {
-    const result = await pool.query("SELECT * FROM pricing_history ORDER BY id DESC");
-    const data = result.rows.map((row) => ({
+    const result = await pool.query('SELECT * FROM pricing_history ORDER BY id DESC');
+    const data = result.rows.map(row => ({
       id: row.id,
       date: row.date,
       commodity: row.commodity,
@@ -242,13 +239,13 @@ app.get("/api/history", async (req, res) => {
       targetBuyerPricePerKg: row.target_buyer_price_per_kg,
       reasoning: row.reasoning,
       decision: row.decision,
-      revisedPricePerKg: row.revised_price_per_kg,
+      revisedPricePerKg: row.revised_price_per_kg
     }));
 
-    res.json({ status: "success", data });
+    res.json({ status: 'success', data });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ status: "error", message: "Gagal mengambil riwayat dari database." });
+    res.status(500).json({ status: 'error', message: 'Gagal mengambil riwayat dari database.' });
   }
 });
 
@@ -256,51 +253,183 @@ app.get("/api/history", async (req, res) => {
 let cacheBerita = { items: [], terakhirUpdate: 0 };
 
 // 6. Ambil Berita Pertanian Indonesia
-app.get("/api/berita", async (req, res) => {
+app.get('/api/berita', async (req, res) => {
   const limit = parseInt(req.query.limit, 10) || 5;
   const sekarang = Date.now();
   const satuJam = 60 * 60 * 1000;
 
-  if (cacheBerita.items.length > 0 && sekarang - cacheBerita.terakhirUpdate < satuJam) {
+  if (cacheBerita.items.length > 0 && (sekarang - cacheBerita.terakhirUpdate < satuJam)) {
     return res.json({
-      status: "success",
-      source: "cache",
-      data: cacheBerita.items.slice(0, limit),
+      status: 'success',
+      source: 'cache',
+      data: cacheBerita.items.slice(0, limit)
     });
   }
 
   try {
-    const rssUrl = encodeURIComponent("https://news.google.com/rss/search?q=pertanian+indonesia&hl=id&gl=ID&ceid=ID:id");
+    const rssUrl = encodeURIComponent('https://news.google.com/rss/search?q=pertanian+indonesia&hl=id&gl=ID&ceid=ID:id');
     const url = `https://api.rss2json.com/v1/api.json?rss_url=${rssUrl}`;
 
     const response = await fetch(url);
     const json = await response.json();
 
-    const formatted = (json.items || []).map((item) => ({
+    const formatted = (json.items || []).map(item => ({
       title: item.title,
       link: item.link,
       pubDate: item.pubDate,
       thumbnail: item.thumbnail || null,
-      author: item.author || "Google News",
+      author: item.author || 'Google News'
     }));
 
     cacheBerita = { items: formatted, terakhirUpdate: sekarang };
 
     res.json({
-      status: "success",
-      source: "live",
-      data: formatted.slice(0, limit),
+      status: 'success',
+      source: 'live',
+      data: formatted.slice(0, limit)
     });
   } catch (err) {
     res.status(500).json({
-      status: "error",
-      message: "Gagal mengambil berita pertanian.",
+      status: 'error',
+      message: 'Gagal mengambil berita pertanian.'
     });
   }
 });
 
+// 7. Register (sesuai form: Nama lengkap, Username, Nomor HP, Kata sandi)
+app.post('/api/auth/register', async (req, res) => {
+  const { namaLengkap, username, noHp, password } = req.body;
+
+  if (!namaLengkap || !username || !noHp || !password) {
+    return res.status(400).json({ status: 'error', message: 'Semua field wajib diisi.' });
+  }
+
+  if (password.length < 8) {
+    return res.status(400).json({ status: 'error', message: 'Kata sandi minimal 8 karakter.' });
+  }
+
+  try {
+    const cek = await pool.query('SELECT id FROM users WHERE username = $1', [username]);
+    if (cek.rows.length > 0) {
+      return res.status(400).json({ status: 'error', message: 'Username sudah dipakai.' });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    const result = await pool.query(
+      `INSERT INTO users (nama_lengkap, username, no_hp, password_hash, role, status)
+       VALUES ($1, $2, $3, $4, 'UNASSIGNED', 'PENDING')
+       RETURNING id, nama_lengkap, username, no_hp, role, status, created_at`,
+      [namaLengkap, username, noHp, passwordHash]
+    );
+
+    res.status(201).json({
+      status: 'success',
+      message: 'Pendaftaran berhasil! Akun aktif setelah disetujui Admin.',
+      data: result.rows[0]
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ status: 'error', message: 'Gagal mendaftar.' });
+  }
+});
+
+// 8. Login (pakai username & password)
+app.post('/api/auth/login', async (req, res) => {
+  const { username, password } = req.body;
+
+  if (!username || !password) {
+    return res.status(400).json({ status: 'error', message: 'Username dan kata sandi wajib diisi.' });
+  }
+
+  try {
+    const result = await pool.query('SELECT * FROM users WHERE username = $1', [username]);
+    if (result.rows.length === 0) {
+      return res.status(401).json({ status: 'error', message: 'Username tidak ditemukan.' });
+    }
+
+    const user = result.rows[0];
+    const cocok = await bcrypt.compare(password, user.password_hash);
+    if (!cocok) {
+      return res.status(401).json({ status: 'error', message: 'Kata sandi salah.' });
+    }
+
+    if (user.status === 'PENDING') {
+      return res.status(403).json({ status: 'error', message: 'Akun masih menunggu persetujuan Admin.' });
+    }
+    if (user.status === 'REJECTED') {
+      return res.status(403).json({ status: 'error', message: 'Pendaftaran akun kamu ditolak.' });
+    }
+
+    res.json({
+      status: 'success',
+      data: {
+        id: user.id,
+        namaLengkap: user.nama_lengkap,
+        username: user.username,
+        noHp: user.no_hp,
+        role: user.role,
+        status: user.status
+      }
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ status: 'error', message: 'Gagal login.' });
+  }
+});
+
+// 9. List akun pendaftar (untuk halaman Admin Master)
+app.get('/api/admin/users', async (req, res) => {
+  try {
+    const result = await pool.query(
+      'SELECT id, nama_lengkap, username, no_hp, role, status, created_at FROM users ORDER BY created_at DESC'
+    );
+    res.json({ status: 'success', data: result.rows });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ status: 'error', message: 'Gagal mengambil daftar user.' });
+  }
+});
+
+// 10. Persetujuan Admin Master (ubah status & tentukan role ADMIN atau PENGURUS)
+app.patch('/api/admin/users/:id/approve', async (req, res) => {
+  const { id } = req.params;
+  const { action, role, adminMasterId } = req.body;
+  // action: 'APPROVE' atau 'REJECT'
+  // role: 'ADMIN' atau 'PENGURUS' (wajib jika APPROVE)
+
+  if (action === 'APPROVE' && !['ADMIN', 'PENGURUS'].includes(role)) {
+    return res.status(400).json({ status: 'error', message: 'Role harus ADMIN atau PENGURUS.' });
+  }
+
+  try {
+    const newStatus = action === 'APPROVE' ? 'APPROVED' : 'REJECTED';
+    const newRole = action === 'APPROVE' ? role : 'UNASSIGNED';
+
+    const result = await pool.query(
+      `UPDATE users
+       SET status = $1, role = $2, approved_by = $3
+       WHERE id = $4
+       RETURNING id, nama_lengkap, username, no_hp, role, status`,
+      [newStatus, newRole, adminMasterId || null, id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ status: 'error', message: 'User tidak ditemukan.' });
+    }
+
+    res.json({
+      status: 'success',
+      message: action === 'APPROVE' ? `Akun disetujui sebagai ${role}.` : 'Akun ditolak.',
+      data: result.rows[0]
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ status: 'error', message: 'Gagal memperbarui status user.' });
+  }
+});
+
 // Jalankan server di lokal saja
-if (process.env.NODE_ENV !== "production") {
+if (process.env.NODE_ENV !== 'production') {
   app.listen(PORT, () => {
     console.log(`Server jalan di http://localhost:${PORT}`);
   });
