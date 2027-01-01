@@ -1,4 +1,4 @@
-import { auditLogs, buyers, coopRules, cooperativeProfile, demoUsers, drafts, equipmentCatalog, equipmentProviders, exchangeRates, farmers, marketPrices, newsFallback, weatherForecast } from "../data/mockData.js";
+import { auditLogs, buyers, coopRules, cooperativeProfile, demoUsers, drafts, equipmentCatalog, equipmentProviders, exchangeRates, farmers, marketPrices, weatherForecast } from "../data/mockData.js";
 import { calculateTrackA, calculateTrackB } from "../utils/calculations.js";
 
 const DEFAULT_TIMEOUT_MS = 5000;
@@ -42,7 +42,7 @@ export function resetDemoData() {
 
 async function requestJson(endpoint, options = {}) {
   const baseUrl = getApiBaseUrl();
-  if (!baseUrl && !import.meta.env.DEV) throw new Error("VITE_API_BASE_URL belum dikonfigurasi");
+  if (!baseUrl) throw new Error("VITE_API_BASE_URL belum dikonfigurasi");
 
   const path = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
   const { timeoutMs = DEFAULT_TIMEOUT_MS, headers = {}, body, ...rest } = options;
@@ -63,9 +63,7 @@ async function requestJson(endpoint, options = {}) {
     });
 
     if (!response.ok) {
-      const error = new Error(`HTTP ${response.status} pada ${path}`);
-      error.status = response.status;
-      throw error;
+      throw new Error(`HTTP ${response.status} pada ${path}`);
     }
 
     const contentType = response.headers.get("content-type") || "";
@@ -80,8 +78,8 @@ async function requestJson(endpoint, options = {}) {
 }
 
 async function requestPricingApi(endpoint, options = {}) {
-  const baseUrl = getApiBaseUrl();
-  if (!baseUrl && !import.meta.env.DEV) throw new Error("VITE_API_BASE_URL belum dikonfigurasi");
+  const configuredUrl = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
+  const baseUrl = configuredUrl.trim().replace(/\/+$/, "");
   const { body, headers = {}, ...rest } = options;
   const response = await fetch(`${baseUrl}${endpoint}`, {
     ...rest,
@@ -95,9 +93,7 @@ async function requestPricingApi(endpoint, options = {}) {
 
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    const error = new Error(payload?.message || `HTTP ${response.status} pada ${endpoint}`);
-    error.status = response.status;
-    throw error;
+    throw new Error(payload?.message || `HTTP ${response.status} pada ${endpoint}`);
   }
   if (payload?.status !== "success") {
     throw new Error(payload?.message || `Respons tidak valid pada ${endpoint}`);
@@ -142,10 +138,10 @@ export async function submitUserApproval({ id, status, role }) {
   return data;
 }
 
-export async function registerUser({ namaLengkap, email, noHp, password }) {
+export async function registerUser({ namaLengkap, username, email, noHp, password }) {
   const data = await requestPricingApi("/api/auth/register", {
     method: "POST",
-    body: { namaLengkap, email, noHp, password },
+    body: { namaLengkap, username, email, noHp, password },
   });
   if (!data || data.id == null) throw new Error("Respons pendaftaran akun tidak valid");
   return data;
@@ -153,7 +149,7 @@ export async function registerUser({ namaLengkap, email, noHp, password }) {
 
 async function withFallback(endpoint, fallbackFn, options = {}) {
   const baseUrl = getApiBaseUrl();
-  if (!baseUrl && !import.meta.env.DEV) {
+  if (!baseUrl) {
     return {
       data: clone(fallbackFn()),
       source: "mock",
@@ -226,7 +222,9 @@ export async function loginUser({ email, password }) {
     .toLowerCase();
   const account = await requestPricingApi("/api/auth/login", {
     method: "POST",
-    body: { email: normalizedEmail, password },
+    // `username` keeps compatibility with the currently deployed backend;
+    // the updated backend also checks `email`.
+    body: { username: normalizedEmail, email: normalizedEmail, password },
   });
 
   if (!account || account.id == null) throw new Error("Respons login tidak valid.");
@@ -256,10 +254,7 @@ export async function fetchAppBootstrap() {
     return { data: snapshot, source: "api", fallbackReason: null };
   } catch (error) {
     console.warn("[API Kurs] Menggunakan kurs demo:", error?.message || error);
-    const message = String(error?.message || "Kurs live tidak tersedia");
-    const status = Number(error?.status || message.match(/http\s+(\d{3})/i)?.[1] || 0);
-    const fallbackKind = status === 401 ? "expired" : status >= 500 ? "server" : !navigator.onLine || error instanceof TypeError || error?.name === "AbortError" ? "offline" : null;
-    return { data: snapshot, source: "mock", fallbackReason: message, fallbackKind };
+    return { data: snapshot, source: "mock", fallbackReason: error?.message || "Kurs live tidak tersedia" };
   }
 }
 
@@ -281,57 +276,28 @@ export async function refreshMarketData(actor = "Penjadwal Otomatis") {
     });
     return { data: getSnapshot(), source: "api", fallbackReason: null };
   } catch (error) {
-    const message = String(error?.message || "Kurs live tidak tersedia");
-    const status = Number(error?.status || message.match(/http\s+(\d{3})/i)?.[1] || 0);
-    const fallbackKind = status === 401 ? "expired" : status >= 500 ? "server" : !navigator.onLine || error instanceof TypeError || error?.name === "AbortError" ? "offline" : "market";
     return {
       data: getSnapshot(),
       source: "mock",
-      fallbackReason: message,
-      fallbackKind,
+      fallbackReason: error?.message || "Kurs live tidak tersedia",
     };
   }
 }
 
 /** UC7: Input harga pasar lokal manual (ketika data sumber basi/kosong) */
-export async function saveManualMarketPrice({ priceId, pricePerKg, sourceNote, actor, details = {} }) {
+export async function saveManualMarketPrice({ priceId, pricePerKg, sourceNote, actor }) {
   return withFallback(
     "/market/manual-price",
     () => {
-      let target = state.marketPrices.find((p) => p.id === priceId);
-      if (!target && details.commodity) {
-        target = {
-          id: priceId || `PRC-MANUAL-${Date.now()}`,
-          commodity: details.commodity,
-          shortName: details.commodity,
-          grade: details.grade || "Grade A",
-          region: details.region || "Wilayah A",
-          tier: details.tier || "Produsen",
-          pricePerKg: 0,
-          prevPricePerKg: 0,
-          changePct: 0,
-          source: sourceNote || "Pasar lokal",
-          updatedAt: new Date().toISOString(),
-          isStale: false,
-          unit: "kg",
-        };
-        state.marketPrices.unshift(target);
-      }
+      const target = state.marketPrices.find((p) => p.id === priceId);
       if (!target) throw new Error("Data harga tidak ditemukan");
       const numericPrice = Math.max(0, Number(pricePerKg) || 0);
       const prev = target.pricePerKg;
-      Object.assign(target, {
-        commodity: details.commodity || target.commodity,
-        shortName: details.commodity || target.shortName,
-        grade: details.grade || target.grade,
-        region: details.region || target.region,
-        tier: details.tier || target.tier,
-      });
       target.prevPricePerKg = prev;
       target.pricePerKg = numericPrice;
       target.changePct = prev > 0 ? Number((((numericPrice - prev) / prev) * 100).toFixed(2)) : 0;
       target.source = `Manual Pengurus (${sourceNote || "Survei Lokal"})`;
-      target.updatedAt = details.date ? `${details.date}T12:00:00+07:00` : new Date().toISOString();
+      target.updatedAt = new Date().toISOString();
       target.isStale = false;
 
       appendAuditLog({
@@ -348,27 +314,8 @@ export async function saveManualMarketPrice({ priceId, pricePerKg, sourceNote, a
 
       return getSnapshot();
     },
-    { method: "POST", body: { priceId, pricePerKg, sourceNote, details } },
+    { method: "POST", body: { priceId, pricePerKg, sourceNote } },
   );
-}
-
-export function saveBuyerRequirements(buyerId, requirements) {
-  const buyer = state.buyers.find((item) => String(item.id) === String(buyerId));
-  if (!buyer) throw new Error("Pembeli tidak ditemukan");
-  Object.assign(buyer, {
-    commodity: requirements.commodity,
-    acceptedGrades: requirements.grade ? [requirements.grade === "Premium" ? "Premium" : `Grade ${requirements.grade.replace(/^Grade /, "")}`] : buyer.acceptedGrades,
-    minVolumeKg: Number(requirements.volumeKg) || buyer.minVolumeKg,
-    maxPricePerKg: Number(requirements.maxPricePerKg) || buyer.maxPricePerKg,
-    paymentTermDays: Number(requirements.paymentTermDays) || buyer.paymentTermDays,
-    validUntil: requirements.validUntil || buyer.validUntil,
-  });
-  return getSnapshot();
-}
-
-export function saveCooperativeRules(rules) {
-  state.coopRules = { ...state.coopRules, ...rules };
-  return getSnapshot();
 }
 
 /** UC4: Daftar petani baru + blok lahan awal */
@@ -838,17 +785,25 @@ export async function markMessageSent({ draftId, recipient, actor }) {
 
 /** Ambil berita pertanian terkini dari endpoint backend. */
 export async function fetchBeritaPertanian(limit = 5) {
-  try {
-    const payload = await requestJson(`/api/berita?limit=${encodeURIComponent(limit)}`);
-    if (payload?.status !== "success" || !Array.isArray(payload.data)) {
-      throw new Error("Respons berita dari server tidak valid");
-    }
-    if (payload.data.length > 0) return payload.data.map((item) => ({ ...item, isMockFallback: false }));
-  } catch (error) {
-    console.info("Berita contoh digunakan karena API berita tidak tersedia.", error);
+  const configuredUrl = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL;
+  const baseUrl = (configuredUrl || "http://localhost:8000").trim().replace(/\/+$/, "");
+  const response = await fetch(`${baseUrl}/api/berita?limit=${encodeURIComponent(limit)}`, {
+    headers: { Accept: "application/json" },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Gagal memuat berita (HTTP ${response.status})`);
   }
 
-  return clone(newsFallback.slice(0, Math.max(0, Number(limit) || 0))).map((item) => ({ ...item, isMockFallback: true }));
+  const payload = await response.json();
+  if (payload?.status !== "success") {
+    throw new Error("Respons berita dari server tidak valid");
+  }
+  if (!Array.isArray(payload.data)) {
+    throw new Error("Data berita dari server tidak valid");
+  }
+
+  return payload.data;
 }
 
 export async function fetchExchangeRate() {

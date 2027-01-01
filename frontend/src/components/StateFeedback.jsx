@@ -44,26 +44,18 @@ export default function StateFeedback({ variant = "search", title, description, 
 
       <div className="space-y-1">
         <h3 className={`font-bold text-[#141414] ${compact ? "text-sm" : "text-base"}`}>{title}</h3>
-        {description && <p className="text-xs text-[#6B6E5C] leading-relaxed max-w-65 mx-auto">{description}</p>}
+        {description && <p className="text-xs text-[#6B6E5C] leading-relaxed max-w-[260px] mx-auto">{description}</p>}
       </div>
 
       {(primaryLabel || secondaryLabel) && (
         <div className="space-y-2 pt-0.5">
           {primaryLabel && onPrimary && (
-            <button
-              type="button"
-              onClick={onPrimary}
-              className="min-h-11 w-full rounded-full bg-[#5C7030] hover:bg-[#4A5B25] text-white py-2.5 px-4 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#AAA35D] cursor-pointer"
-            >
+            <button type="button" onClick={onPrimary} className="w-full rounded-full bg-[#5C7030] hover:bg-[#4A5B25] text-white py-2.5 px-4 text-xs font-semibold transition cursor-pointer">
               {primaryLabel}
             </button>
           )}
           {secondaryLabel && onSecondary && (
-            <button
-              type="button"
-              onClick={onSecondary}
-              className="min-h-11 w-full rounded-full bg-white border border-[#E2E2D4] hover:bg-[#F4F2D3]/60 text-[#374521] py-2.5 px-4 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#AAA35D] cursor-pointer"
-            >
+            <button type="button" onClick={onSecondary} className="w-full rounded-full bg-white border border-[#E2E2D4] hover:bg-[#F4F2D3]/60 text-[#374521] py-2.5 px-4 text-xs font-semibold transition cursor-pointer">
               {secondaryLabel}
             </button>
           )}
