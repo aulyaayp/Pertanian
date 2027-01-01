@@ -1,6 +1,7 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
+const bcrypt = require('bcryptjs');
 
 const app = express();
 const PORT = process.env.PORT || 8000;
@@ -292,6 +293,138 @@ app.get('/api/berita', async (req, res) => {
       status: 'error',
       message: 'Gagal mengambil berita pertanian.'
     });
+  }
+});
+
+// 7. Register (sesuai form: Nama lengkap, Username, Nomor HP, Kata sandi)
+app.post('/api/auth/register', async (req, res) => {
+  const { namaLengkap, username, noHp, password } = req.body;
+
+  if (!namaLengkap || !username || !noHp || !password) {
+    return res.status(400).json({ status: 'error', message: 'Semua field wajib diisi.' });
+  }
+
+  if (password.length < 8) {
+    return res.status(400).json({ status: 'error', message: 'Kata sandi minimal 8 karakter.' });
+  }
+
+  try {
+    const cek = await pool.query('SELECT id FROM users WHERE username = $1', [username]);
+    if (cek.rows.length > 0) {
+      return res.status(400).json({ status: 'error', message: 'Username sudah dipakai.' });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    const result = await pool.query(
+      `INSERT INTO users (nama_lengkap, username, no_hp, password_hash, role, status)
+       VALUES ($1, $2, $3, $4, 'UNASSIGNED', 'PENDING')
+       RETURNING id, nama_lengkap, username, no_hp, role, status, created_at`,
+      [namaLengkap, username, noHp, passwordHash]
+    );
+
+    res.status(201).json({
+      status: 'success',
+      message: 'Pendaftaran berhasil! Akun aktif setelah disetujui Admin.',
+      data: result.rows[0]
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ status: 'error', message: 'Gagal mendaftar.' });
+  }
+});
+
+// 8. Login (pakai username & password)
+app.post('/api/auth/login', async (req, res) => {
+  const { username, password } = req.body;
+
+  if (!username || !password) {
+    return res.status(400).json({ status: 'error', message: 'Username dan kata sandi wajib diisi.' });
+  }
+
+  try {
+    const result = await pool.query('SELECT * FROM users WHERE username = $1', [username]);
+    if (result.rows.length === 0) {
+      return res.status(401).json({ status: 'error', message: 'Username tidak ditemukan.' });
+    }
+
+    const user = result.rows[0];
+    const cocok = await bcrypt.compare(password, user.password_hash);
+    if (!cocok) {
+      return res.status(401).json({ status: 'error', message: 'Kata sandi salah.' });
+    }
+
+    if (user.status === 'PENDING') {
+      return res.status(403).json({ status: 'error', message: 'Akun masih menunggu persetujuan Admin.' });
+    }
+    if (user.status === 'REJECTED') {
+      return res.status(403).json({ status: 'error', message: 'Pendaftaran akun kamu ditolak.' });
+    }
+
+    res.json({
+      status: 'success',
+      data: {
+        id: user.id,
+        namaLengkap: user.nama_lengkap,
+        username: user.username,
+        noHp: user.no_hp,
+        role: user.role,
+        status: user.status
+      }
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ status: 'error', message: 'Gagal login.' });
+  }
+});
+
+// 9. List akun pendaftar (untuk halaman Admin Master)
+app.get('/api/admin/users', async (req, res) => {
+  try {
+    const result = await pool.query(
+      'SELECT id, nama_lengkap, username, no_hp, role, status, created_at FROM users ORDER BY created_at DESC'
+    );
+    res.json({ status: 'success', data: result.rows });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ status: 'error', message: 'Gagal mengambil daftar user.' });
+  }
+});
+
+// 10. Persetujuan Admin Master (ubah status & tentukan role ADMIN atau PENGURUS)
+app.patch('/api/admin/users/:id/approve', async (req, res) => {
+  const { id } = req.params;
+  const { action, role, adminMasterId } = req.body;
+  // action: 'APPROVE' atau 'REJECT'
+  // role: 'ADMIN' atau 'PENGURUS' (wajib jika APPROVE)
+
+  if (action === 'APPROVE' && !['ADMIN', 'PENGURUS'].includes(role)) {
+    return res.status(400).json({ status: 'error', message: 'Role harus ADMIN atau PENGURUS.' });
+  }
+
+  try {
+    const newStatus = action === 'APPROVE' ? 'APPROVED' : 'REJECTED';
+    const newRole = action === 'APPROVE' ? role : 'UNASSIGNED';
+
+    const result = await pool.query(
+      `UPDATE users
+       SET status = $1, role = $2, approved_by = $3
+       WHERE id = $4
+       RETURNING id, nama_lengkap, username, no_hp, role, status`,
+      [newStatus, newRole, adminMasterId || null, id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ status: 'error', message: 'User tidak ditemukan.' });
+    }
+
+    res.json({
+      status: 'success',
+      message: action === 'APPROVE' ? `Akun disetujui sebagai ${role}.` : 'Akun ditolak.',
+      data: result.rows[0]
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ status: 'error', message: 'Gagal memperbarui status user.' });
   }
 });
 
