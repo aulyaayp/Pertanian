@@ -1,9 +1,9 @@
 import CommodityBadge from "./CommodityBadge.jsx";
 import FarmIllustration from "./FarmIllustration.jsx";
-import { CheckCircleIcon, LeafIcon, UsersIcon, WrenchIcon } from "./Icons.jsx";
+import { CheckCircleIcon, EditIcon, LeafIcon, PlusIcon, UsersIcon, WrenchIcon } from "./Icons.jsx";
 import { LAND_STATUS_LABEL, formatIdrCompact, formatShortDate } from "../utils/formatters.js";
 
-export default function FarmerProfilePage({ farmer, onBack, onStartTrack }) {
+export default function FarmerProfilePage({ farmer, onBack, onStartTrack, onEdit, onEditBlock, onAddBlock }) {
   const areaHa = farmer.landBlocks.reduce((total, block) => total + (Number(block.areaHa) || 0), 0);
   const saleCount = farmer.history.filter((item) => item.type === "jual").length;
   const rentalCount = farmer.history.filter((item) => item.type === "sewa").length;
@@ -24,6 +24,9 @@ export default function FarmerProfilePage({ farmer, onBack, onStartTrack }) {
           <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="m15 18-6-6 6-6" />
           </svg>
+        </button>
+        <button type="button" onClick={onEdit} aria-label="Ubah data petani" className="absolute top-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-[#374521] shadow-md cursor-pointer">
+          <EditIcon className="h-4 w-4" />
         </button>
       </div>
 
@@ -53,7 +56,12 @@ export default function FarmerProfilePage({ farmer, onBack, onStartTrack }) {
           <h2 className="text-xs font-bold text-[#141414]">Detail petani</h2>
           <div className="grid grid-cols-2 gap-x-3 gap-y-3">
             {stats.map(({ label, value, Icon }) => (
-              <div key={label} className="flex items-center gap-2">
+              <button
+                key={label}
+                type="button"
+                onClick={label === "Luas lahan" && farmer.landBlocks[0] ? () => onEditBlock(farmer.landBlocks[0].id) : undefined}
+                className={`flex items-center gap-2 text-left ${label === "Luas lahan" ? "cursor-pointer" : "cursor-default"}`}
+              >
                 <span className="w-10 h-10 rounded-full bg-[#E8E7C4] text-[#374521] flex items-center justify-center shrink-0">
                   <Icon className="w-4 h-4" />
                 </span>
@@ -61,7 +69,7 @@ export default function FarmerProfilePage({ farmer, onBack, onStartTrack }) {
                   <p className="text-[9px] text-[#6B6E5C]">{label}</p>
                   <p className={`text-xs font-bold truncate ${label === "Persetujuan data" && farmer.dataConsent ? "text-[#16794A]" : "text-[#141414]"}`}>{value}</p>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         </section>
@@ -76,11 +84,21 @@ export default function FarmerProfilePage({ farmer, onBack, onStartTrack }) {
         </div>
 
         <section className="space-y-2">
-          <h2 className="text-xs font-bold text-[#141414]">Blok Lahan ({farmer.landBlocks.length})</h2>
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-bold text-[#141414]">Blok Lahan ({farmer.landBlocks.length})</h2>
+            <button type="button" onClick={onAddBlock} className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#374521]">
+              <PlusIcon className="h-3 w-3" /> Tambah
+            </button>
+          </div>
           {farmer.landBlocks.map((block) => {
             const status = LAND_STATUS_LABEL[block.status] || LAND_STATUS_LABEL.tanam;
             return (
-              <article key={block.id} className="bg-white rounded-2xl border border-[#ECECD9] p-3 flex items-center justify-between gap-2.5">
+              <button
+                key={block.id}
+                type="button"
+                onClick={() => onEditBlock(block.id)}
+                className="w-full bg-white rounded-2xl border border-[#ECECD9] p-3 flex items-center justify-between gap-2.5 text-left cursor-pointer hover:border-[#AAA35D]"
+              >
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <h3 className="text-xs font-bold text-[#141414]">{block.label}</h3>
@@ -92,7 +110,7 @@ export default function FarmerProfilePage({ farmer, onBack, onStartTrack }) {
                   <p className="text-[9px] text-[#8E917F] mt-0.5">{block.location}</p>
                 </div>
                 <CommodityBadge name={block.commodity} size="sm" />
-              </article>
+              </button>
             );
           })}
         </section>

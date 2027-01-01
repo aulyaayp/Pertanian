@@ -1,10 +1,63 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import BackButton from "../components/BackButton.jsx";
 import CommodityBadge from "../components/CommodityBadge.jsx";
 import DraftDetailModal from "../components/DraftDetailModal.jsx";
 import StateFeedback from "../components/StateFeedback.jsx";
 import { AlertTriangleIcon, LockIcon } from "../components/Icons.jsx";
 import { DRAFT_STATUS_META, formatIdr, formatShortDate } from "../utils/formatters.js";
+import { fetchHistory, submitPricingDecision } from "../services/api.js";
+
+function mapHistoryItem(item) {
+  const decision = String(item.decision || "PENDING").toUpperCase();
+  const status = ["APPROVED", "LOCKED"].includes(decision) ? "approved" : decision === "REJECTED" ? "rejected" : "pending_approval";
+  const track = item.track === "B" || item.route === "B" ? "B" : "A";
+  const quantity = Number(item.quantityKg) || 0;
+  const operationalCost = Number(item.operationalCost) || 0;
+  const safePrice = Number(item.safePricePerKg) || 0;
+  const targetPrice = Number(item.revisedPricePerKg ?? item.targetBuyerPricePerKg) || 0;
+  const grossRevenue = targetPrice * quantity;
+  const title = `${item.commodity || "Rekomendasi panen"} · ${quantity.toLocaleString("id-ID")} kg`;
+
+  return {
+    ...item,
+    id: String(item.id),
+    status,
+    track,
+    version: Number(item.version) || 1,
+    title,
+    farmerName: item.farmerName || "Data dari riwayat pricing",
+    farmerId: item.farmerId || "-",
+    landBlockLabel: item.landBlockLabel || "-",
+    updatedAt: item.updatedAt || item.date,
+    priceUpdatedAt: item.date,
+    priceSource: "Rekomendasi pricing backend",
+    confidence: 100,
+    warnings: [],
+    decisionNote: item.decisionNote || item.note || null,
+    matchedEntity: { name: item.buyerName || "Pembeli B2B" },
+    inputs: {
+      commodity: item.commodity || "Komoditas",
+      netWeightKg: quantity,
+      referencePricePerKg: targetPrice,
+      shelfLifeDays: Number(item.shelfLifeDays) || 1,
+      shrinkagePct: 0,
+      operationalCost,
+      manualPriceUsed: false,
+    },
+    calculation: {
+      targetPricePerKg: targetPrice,
+      sellableWeightKg: quantity,
+      breakEvenPricePerKg: safePrice,
+      netIncomeIdr: grossRevenue - operationalCost,
+      grossRevenueIdr: grossRevenue,
+      totalCostsIdr: operationalCost,
+      farmerProfitIdr: grossRevenue - operationalCost,
+    },
+    lockedPlan: status === "approved" ? { planCode: String(item.id), lockedAt: item.date, messageSent: Boolean(item.messageSent) } : null,
+    summaryForFarmer: item.reasoning || "Rekomendasi harga berdasarkan data panen.",
+    messageDraft: item.reasoning || "Rekomendasi harga panen tersedia untuk ditinjau.",
+  };
+}
 
 const STATUS_FILTERS = [
   { id: "pending_approval", label: "Menunggu" },
@@ -18,10 +71,59 @@ const STATUS_FILTERS = [
  * mengikuti `06 · Draf dan Persetujuan.png` dan `11 · Panduan Desain.png`.
  * Seluruh props, state filter, dan handler dipertahankan.
  */
-export default function ApprovalPage({ drafts, equipmentCatalog, onApprove, onReject, onRevise, onRequeue, onMarkSent, onCopyText, isBusy = false, onBack }) {
+export default function ApprovalPage({ equipmentCatalog, onCopyText, isBusy = false, onBack }) {
+  const [historyRows, setHistoryRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [savingId, setSavingId] = useState(null);
   const [statusFilter, setStatusFilter] = useState("pending_approval");
   const [trackFilter, setTrackFilter] = useState("all");
   const [activeDraftId, setActiveDraftId] = useState(null);
+  const drafts = useMemo(() => historyRows.map(mapHistoryItem), [historyRows]);
+
+  useEffect(() => {
+    let isMounted = true;
+    fetchHistory()
+      .then((items) => {
+        if (isMounted) setHistoryRows(items);
+      })
+      .catch((error) => {
+        if (isMounted) setLoadError(error?.message || "Gagal memuat riwayat pricing.");
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const saveDecision = async (id, decision, revisedPricePerKg) => {
+    setSavingId(String(id));
+    setActionError("");
+    try {
+      const current = historyRows.find((row) => String(row.id) === String(id));
+      const priceToKeep = revisedPricePerKg ?? current?.revisedPricePerKg ?? null;
+      const updated = await submitPricingDecision({ id, decision, revisedPricePerKg: priceToKeep });
+      setHistoryRows((rows) => rows.map((row) => (String(row.id) === String(id) ? { ...row, ...updated } : row)));
+      setActiveDraftId(null);
+    } catch (error) {
+      setActionError(error?.message || "Keputusan gagal disimpan.");
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const handleApprove = (id) => saveDecision(id, "APPROVED");
+  const handleReject = (id) => saveDecision(id, "REJECTED");
+  const handleRequeue = (id) => saveDecision(id, "PENDING");
+  const handleRevise = (id, updatedInputs) => saveDecision(id, "PENDING", Number(updatedInputs.referencePricePerKg) || undefined);
+  const handleMarkSent = async (id) => {
+    const exists = historyRows.some((row) => String(row.id) === String(id));
+    if (!exists) throw new Error("Rencana tidak ditemukan di riwayat pricing.");
+    setHistoryRows((rows) => rows.map((row) => (String(row.id) === String(id) ? { ...row, messageSent: true } : row)));
+  };
 
   const counts = useMemo(() => {
     const out = { all: drafts.length, pending_approval: 0, approved: 0, rejected: 0 };
@@ -50,9 +152,25 @@ export default function ApprovalPage({ drafts, equipmentCatalog, onApprove, onRe
         {onBack && <BackButton onClick={onBack} label="Kembali ke halaman sebelumnya" />}
         <div className="min-w-0 space-y-1">
           <h2 className="text-[24px] font-bold tracking-tight text-[#141414] leading-tight">Daftar Draf</h2>
-          <p className="text-xs text-[#6B6E5C]">Tinjau rekomendasi agen AI sebelum rencana dikunci · Human-in-the-Loop</p>
+          <p className="text-xs text-[#6B6E5C]">Tinjau rekomendasi agen AI sebelum rencana dikunci</p>
         </div>
       </div>
+
+      {loading && (
+        <div role="status" className="rounded-2xl border border-[#ECECD9] bg-white p-3 text-xs text-[#6B6E5C]">
+          Memuat daftar pricing dari database...
+        </div>
+      )}
+      {!loading && loadError && (
+        <div role="alert" className="rounded-2xl border border-[#F1C7C7] bg-[#FDE8E8] p-3 text-xs text-[#9F2525]">
+          {loadError}
+        </div>
+      )}
+      {actionError && (
+        <div role="alert" className="rounded-2xl border border-[#F1C7C7] bg-[#FDE8E8] p-3 text-xs text-[#9F2525]">
+          {actionError}
+        </div>
+      )}
 
       {/* Ringkasan status 3 kartu pastel */}
       <div className="grid grid-cols-3 gap-2 text-center">
@@ -93,9 +211,9 @@ export default function ApprovalPage({ drafts, equipmentCatalog, onApprove, onRe
 
         <div className="flex items-center gap-1.5">
           {[
-            { id: "all", label: "Semua Jalur" },
-            { id: "A", label: "Jalur A · Jual" },
-            { id: "B", label: "Jalur B · Sewa" },
+            { id: "all", label: "Semua" },
+            { id: "A", label: "Jual" },
+            { id: "B", label: "Sewa" },
           ].map((opt) => (
             <button
               key={opt.id}
@@ -110,7 +228,7 @@ export default function ApprovalPage({ drafts, equipmentCatalog, onApprove, onRe
       </div>
 
       {/* Daftar kartu draf gaya Figma */}
-      {filtered.length === 0 ? (
+      {loading || loadError ? null : filtered.length === 0 ? (
         <StateFeedback
           compact
           variant="search"
@@ -182,13 +300,13 @@ export default function ApprovalPage({ drafts, equipmentCatalog, onApprove, onRe
           draft={activeDraft}
           equipmentCatalog={equipmentCatalog}
           onClose={() => setActiveDraftId(null)}
-          onApprove={onApprove}
-          onReject={onReject}
-          onRevise={onRevise}
-          onRequeue={onRequeue}
-          onMarkSent={onMarkSent}
+          onApprove={handleApprove}
+          onReject={handleReject}
+          onRevise={handleRevise}
+          onRequeue={handleRequeue}
+          onMarkSent={handleMarkSent}
           onCopyText={onCopyText}
-          isBusy={isBusy}
+          isBusy={isBusy || savingId !== null}
         />
       )}
     </div>

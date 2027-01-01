@@ -2,7 +2,9 @@ import { useMemo, useState } from "react";
 import CommodityBadge from "../components/CommodityBadge.jsx";
 import FarmerAvatar from "../components/FarmerAvatar.jsx";
 import FarmerProfilePage from "../components/FarmerProfilePage.jsx";
+import FarmerEditPage from "../components/FarmerEditPage.jsx";
 import FarmerRegistrationPage from "../components/FarmerRegistrationPage.jsx";
+import LandBlockPage from "../components/LandBlockPage.jsx";
 import StateFeedback from "../components/StateFeedback.jsx";
 import { CheckCircleIcon, LeafIcon, PlusIcon, SearchIcon, UsersIcon, WrenchIcon } from "../components/Icons.jsx";
 import { LAND_STATUS_LABEL, formatIdrCompact, formatShortDate } from "../utils/formatters.js";
@@ -14,10 +16,13 @@ const COMMODITY_OPTIONS = ["Padi Gabah Kering Giling", "Biji Kakao Fermentasi", 
  * dan `09 · Error dan Kondisi.png` (empty state ilustrasi bundar).
  * Seluruh props, state, dan handler bisnis dipertahankan.
  */
-export default function FarmersPage({ farmers, onCreateFarmer, onStartTrack, isSaving = false }) {
+export default function FarmersPage({ farmers, onCreateFarmer, onUpdateFarmer, onSaveLandBlock, onStartTrack, onSubpageChange, isSaving = false }) {
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedFarmerId, setSelectedFarmerId] = useState(null);
+  const [profileScreen, setProfileScreen] = useState("profile");
+  const [editingBlockId, setEditingBlockId] = useState(null);
+  const [editForm, setEditForm] = useState(null);
   const [showAddForm, setShowAddForm] = useState(false);
   const [form, setForm] = useState({
     name: "",
@@ -45,6 +50,31 @@ export default function FarmersPage({ farmers, onCreateFarmer, onStartTrack, isS
 
   const selectedFarmer = useMemo(() => farmers.find((f) => f.id === selectedFarmerId) || null, [farmers, selectedFarmerId]);
 
+  const closeProfile = () => {
+    onSubpageChange?.(false);
+    setSelectedFarmerId(null);
+    setProfileScreen("profile");
+    setEditingBlockId(null);
+  };
+
+  const saveFarmerChanges = async (event) => {
+    event.preventDefault();
+    const saved = await onUpdateFarmer(selectedFarmer.id, editForm);
+    if (saved) {
+      setProfileScreen("profile");
+      onSubpageChange?.(false);
+    }
+  };
+
+  const saveBlockChanges = async (block) => {
+    const saved = await onSaveLandBlock(selectedFarmer.id, block);
+    if (saved) {
+      setProfileScreen("profile");
+      setEditingBlockId(null);
+      onSubpageChange?.(false);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.dataConsent) return;
@@ -68,7 +98,69 @@ export default function FarmersPage({ farmers, onCreateFarmer, onStartTrack, isS
   };
 
   if (selectedFarmer) {
-    return <FarmerProfilePage farmer={selectedFarmer} onBack={() => setSelectedFarmerId(null)} onStartTrack={onStartTrack} />;
+    if (profileScreen === "edit") {
+      return (
+        <FarmerEditPage
+          farmer={selectedFarmer}
+          form={editForm}
+          setForm={setEditForm}
+          onBack={() => {
+            setProfileScreen("profile");
+            onSubpageChange?.(false);
+          }}
+          onSave={saveFarmerChanges}
+          isSaving={isSaving}
+        />
+      );
+    }
+    if (profileScreen === "land-block") {
+      const block = selectedFarmer.landBlocks.find((item) => item.id === editingBlockId) || null;
+      return (
+        <LandBlockPage
+          key={editingBlockId || "new-land-block"}
+          farmer={selectedFarmer}
+          block={block}
+          onBack={() => {
+            setProfileScreen("profile");
+            onSubpageChange?.(false);
+          }}
+          onSave={saveBlockChanges}
+          onAddBlock={() => {
+            setEditingBlockId(null);
+            onSubpageChange?.(true);
+          }}
+          isSaving={isSaving}
+        />
+      );
+    }
+    return (
+      <FarmerProfilePage
+        farmer={selectedFarmer}
+        onBack={closeProfile}
+        onStartTrack={onStartTrack}
+        onEdit={() => {
+          setEditForm({
+            name: selectedFarmer.name,
+            phone: selectedFarmer.phone,
+            region: selectedFarmer.region,
+            membershipStatus: selectedFarmer.membershipStatus,
+            dataConsent: selectedFarmer.dataConsent,
+          });
+          setProfileScreen("edit");
+          onSubpageChange?.(true);
+        }}
+        onEditBlock={(blockId) => {
+          setEditingBlockId(blockId);
+          setProfileScreen("land-block");
+          onSubpageChange?.(true);
+        }}
+        onAddBlock={() => {
+          setEditingBlockId(null);
+          setProfileScreen("land-block");
+          onSubpageChange?.(true);
+        }}
+      />
+    );
   }
 
   if (showAddForm) {

@@ -2,7 +2,7 @@
  * Wrapper layout mobile-first mengikuti gaya visual TANZORA (`11 · Panduan Desain.png`).
  * Latar aplikasi: #F9F9F1, latar luar desktop: #EAEFD8.
  */
-export default function MobileFrame({ children, header, title, subtitle, headerRight, bottomNav, outerClassName = "", className = "", contentClassName = "" }) {
+export default function MobileFrame({ children, header, title, subtitle, headerRight, bottomNav, flushBottom = false, outerClassName = "", className = "", contentClassName = "" }) {
   const hasDefaultHeader = !header && (title || subtitle || headerRight);
 
   return (
@@ -20,7 +20,7 @@ export default function MobileFrame({ children, header, title, subtitle, headerR
           </header>
         ) : null}
 
-        <main className={`flex-1 w-full bg-[#F9F9F1] px-4 pt-[max(1rem,env(safe-area-inset-top))] ${bottomNav ? "pb-28" : "pb-[max(2rem,env(safe-area-inset-bottom))]"} ${contentClassName}`}>{children}</main>
+        <main className={`flex-1 w-full bg-[#F9F9F1] px-4 pt-[max(1rem,env(safe-area-inset-top))] ${bottomNav ? "pb-28" : flushBottom ? "pb-0" : "pb-[max(2rem,env(safe-area-inset-bottom))]"} ${contentClassName}`}>{children}</main>
 
         {bottomNav && (
           <nav
