@@ -111,7 +111,7 @@ app.get("/api/health", async (req, res) => {
       "SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'users'",
     );
     const actualColumns = new Set(result.rows.map((row) => row.column_name));
-    const requiredColumns = ["id", "nama_lengkap", "username", "email", "password_hash", "role", "status"];
+    const requiredColumns = ["id", "nama_lengkap", "username", "password_hash", "role", "status"];
     const missingColumns = requiredColumns.filter((column) => !actualColumns.has(column));
     if (missingColumns.length > 0) {
       return res.status(503).json({
@@ -399,7 +399,13 @@ app.post("/api/auth/login", async (req, res) => {
   }
 
   try {
-    const result = await pool.query("SELECT * FROM users WHERE LOWER(username) = LOWER($1) OR LOWER(email) = LOWER($1) LIMIT 1", [identifier]);
+    const emailColumn = await pool.query(
+      "SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'users' AND column_name = 'email' LIMIT 1",
+    );
+    const emailUsername = identifier.includes("@") ? identifier.slice(0, identifier.indexOf("@")) : identifier;
+    const result = emailColumn.rowCount > 0
+      ? await pool.query("SELECT * FROM users WHERE LOWER(username) = LOWER($1) OR LOWER(email) = LOWER($1) LIMIT 1", [identifier])
+      : await pool.query("SELECT * FROM users WHERE LOWER(username) = LOWER($1) OR LOWER(username) = LOWER($2) LIMIT 1", [identifier, emailUsername]);
     if (result.rows.length === 0) {
       return res.status(401).json({ status: "error", message: "Akun dengan email/username tersebut tidak ditemukan." });
     }
