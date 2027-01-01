@@ -1,4 +1,4 @@
-export function HomeIcon({ className = 'w-5 h-5' }) {
+export function HomeIcon({ className = "w-5 h-5" }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M3 10.5 12 3l9 7.5" />
@@ -7,7 +7,7 @@ export function HomeIcon({ className = 'w-5 h-5' }) {
   );
 }
 
-export function UsersIcon({ className = 'w-5 h-5' }) {
+export function UsersIcon({ className = "w-5 h-5" }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
@@ -18,7 +18,7 @@ export function UsersIcon({ className = 'w-5 h-5' }) {
   );
 }
 
-export function RouteIcon({ className = 'w-5 h-5' }) {
+export function RouteIcon({ className = "w-5 h-5" }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <circle cx="6" cy="19" r="3" />
@@ -28,7 +28,29 @@ export function RouteIcon({ className = 'w-5 h-5' }) {
   );
 }
 
-export function SparklesIcon({ className = 'w-5 h-5' }) {
+export function GridIcon({ className = "w-5 h-5" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="3" width="7" height="7" rx="1" />
+      <rect x="14" y="3" width="7" height="7" rx="1" />
+      <rect x="3" y="14" width="7" height="7" rx="1" />
+      <rect x="14" y="14" width="7" height="7" rx="1" />
+    </svg>
+  );
+}
+
+export function ChartIcon({ className = "w-5 h-5" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 3v18h18" />
+      <path d="M8 17v-5" />
+      <path d="M13 17V9" />
+      <path d="M18 17v-8" />
+    </svg>
+  );
+}
+
+export function SparklesIcon({ className = "w-5 h-5" }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
@@ -38,7 +60,7 @@ export function SparklesIcon({ className = 'w-5 h-5' }) {
   );
 }
 
-export function HistoryIcon({ className = 'w-5 h-5' }) {
+export function HistoryIcon({ className = "w-5 h-5" }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
@@ -48,7 +70,7 @@ export function HistoryIcon({ className = 'w-5 h-5' }) {
   );
 }
 
-export function LeafIcon({ className = 'w-5 h-5' }) {
+export function LeafIcon({ className = "w-5 h-5" }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
@@ -57,7 +79,7 @@ export function LeafIcon({ className = 'w-5 h-5' }) {
   );
 }
 
-export function SearchIcon({ className = 'w-4 h-4' }) {
+export function SearchIcon({ className = "w-4 h-4" }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <circle cx="11" cy="11" r="8" />
@@ -66,7 +88,7 @@ export function SearchIcon({ className = 'w-4 h-4' }) {
   );
 }
 
-export function PlusIcon({ className = 'w-4 h-4' }) {
+export function PlusIcon({ className = "w-4 h-4" }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M12 5v14" />
@@ -75,7 +97,7 @@ export function PlusIcon({ className = 'w-4 h-4' }) {
   );
 }
 
-export function CheckCircleIcon({ className = 'w-4 h-4' }) {
+export function CheckCircleIcon({ className = "w-4 h-4" }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <circle cx="12" cy="12" r="9" />
@@ -84,7 +106,7 @@ export function CheckCircleIcon({ className = 'w-4 h-4' }) {
   );
 }
 
-export function XCircleIcon({ className = 'w-4 h-4' }) {
+export function XCircleIcon({ className = "w-4 h-4" }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <circle cx="12" cy="12" r="9" />
@@ -94,7 +116,7 @@ export function XCircleIcon({ className = 'w-4 h-4' }) {
   );
 }
 
-export function AlertTriangleIcon({ className = 'w-4 h-4' }) {
+export function AlertTriangleIcon({ className = "w-4 h-4" }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
@@ -104,7 +126,7 @@ export function AlertTriangleIcon({ className = 'w-4 h-4' }) {
   );
 }
 
-export function ChevronRightIcon({ className = 'w-4 h-4' }) {
+export function ChevronRightIcon({ className = "w-4 h-4" }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="m9 6 6 6-6 6" />
@@ -112,7 +134,7 @@ export function ChevronRightIcon({ className = 'w-4 h-4' }) {
   );
 }
 
-export function ChevronDownIcon({ className = 'w-4 h-4' }) {
+export function ChevronDownIcon({ className = "w-4 h-4" }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="m6 9 6 6 6-6" />
@@ -120,7 +142,7 @@ export function ChevronDownIcon({ className = 'w-4 h-4' }) {
   );
 }
 
-export function RefreshIcon({ className = 'w-4 h-4' }) {
+export function RefreshIcon({ className = "w-4 h-4" }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M21 12a9 9 0 0 1-15.4 6.4L3 16" />
@@ -131,7 +153,7 @@ export function RefreshIcon({ className = 'w-4 h-4' }) {
   );
 }
 
-export function TrendUpIcon({ className = 'w-3.5 h-3.5' }) {
+export function TrendUpIcon({ className = "w-3.5 h-3.5" }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="m3 17 6-6 4 4 8-8" />
@@ -140,7 +162,7 @@ export function TrendUpIcon({ className = 'w-3.5 h-3.5' }) {
   );
 }
 
-export function TrendDownIcon({ className = 'w-3.5 h-3.5' }) {
+export function TrendDownIcon({ className = "w-3.5 h-3.5" }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="m3 7 6 6 4-4 8 8" />
@@ -149,7 +171,7 @@ export function TrendDownIcon({ className = 'w-3.5 h-3.5' }) {
   );
 }
 
-export function CloudSunIcon({ className = 'w-4 h-4' }) {
+export function CloudSunIcon({ className = "w-4 h-4" }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M12 2v2" />
@@ -162,7 +184,7 @@ export function CloudSunIcon({ className = 'w-4 h-4' }) {
   );
 }
 
-export function TruckIcon({ className = 'w-5 h-5' }) {
+export function TruckIcon({ className = "w-5 h-5" }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" />
@@ -174,7 +196,7 @@ export function TruckIcon({ className = 'w-5 h-5' }) {
   );
 }
 
-export function WrenchIcon({ className = 'w-5 h-5' }) {
+export function WrenchIcon({ className = "w-5 h-5" }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z" />
@@ -182,7 +204,7 @@ export function WrenchIcon({ className = 'w-5 h-5' }) {
   );
 }
 
-export function LockIcon({ className = 'w-4 h-4' }) {
+export function LockIcon({ className = "w-4 h-4" }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
@@ -191,7 +213,7 @@ export function LockIcon({ className = 'w-4 h-4' }) {
   );
 }
 
-export function SendIcon({ className = 'w-4 h-4' }) {
+export function SendIcon({ className = "w-4 h-4" }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="m22 2-7 20-4-9-9-4Z" />
@@ -200,7 +222,7 @@ export function SendIcon({ className = 'w-4 h-4' }) {
   );
 }
 
-export function CopyIcon({ className = 'w-4 h-4' }) {
+export function CopyIcon({ className = "w-4 h-4" }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
@@ -209,7 +231,7 @@ export function CopyIcon({ className = 'w-4 h-4' }) {
   );
 }
 
-export function EditIcon({ className = 'w-4 h-4' }) {
+export function EditIcon({ className = "w-4 h-4" }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M12 20h9" />
@@ -218,7 +240,7 @@ export function EditIcon({ className = 'w-4 h-4' }) {
   );
 }
 
-export function LogoutIcon({ className = 'w-4 h-4' }) {
+export function LogoutIcon({ className = "w-4 h-4" }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
@@ -228,7 +250,7 @@ export function LogoutIcon({ className = 'w-4 h-4' }) {
   );
 }
 
-export function CloseIcon({ className = 'w-5 h-5' }) {
+export function CloseIcon({ className = "w-5 h-5" }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M18 6 6 18" />
@@ -237,7 +259,7 @@ export function CloseIcon({ className = 'w-5 h-5' }) {
   );
 }
 
-export function MapPinIcon({ className = 'w-3.5 h-3.5' }) {
+export function MapPinIcon({ className = "w-3.5 h-3.5" }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />

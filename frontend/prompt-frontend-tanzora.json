@@ -1,0 +1,3500 @@
+{
+ "proyek": {
+  "nama": "TANZORA - Tani Zona Rakyat Nusantara",
+  "jenis": "Aplikasi web Koperasi Tani, mobile-first",
+  "pengguna": [
+   "Pengurus koperasi",
+   "Admin koperasi"
+  ],
+  "bahasa_antarmuka": "Indonesia",
+  "sumber_desain": "https://www.figma.com/design/3loJUW2TTztTAswFCbnIrY/Koperasi-Tani---UI-Mobile"
+ },
+ "prompt_utama": "Anda adalah front-end developer. Bangun antarmuka TANZORA dengan React, Vite, dan Tailwind CSS sesuai berkas JSON ini. Mulai dari token desain, komponen bersama, tata letak, lalu tiap layar, terakhir hubungkan alur prototipe dan API. Jangan menambah layar, warna, atau teks di luar JSON. Nilai seperti nama petani dan harga adalah data contoh: simpan di berkas mock terpisah. Jangan menaruh kunci API di front end; Gemini hanya dipanggil lewat server. Setiap keputusan harga atau sewa harus disetujui manusia. Gunakan JavaScript (bukan TypeScript), pendekatan mobile-first, viewport-fit=cover dengan safe-area insets, dan ambil URL API hanya dari VITE_API_BASE_URL.",
+ "teknologi": {
+  "dipakai": {
+   "React (JavaScript)": "Library utama; antarmuka berbasis komponen yang modular dan interaktif.",
+   "Vite": "Build tool dan development server; optimasi bundle produksi.",
+   "Tailwind CSS": "Styling konsisten, mobile-first, dengan safe-area insets (viewport-fit=cover) untuk berbagai layar Android.",
+   "REST API (Fetch API dan .env)": "Komunikasi frontend-backend lewat HTTP; URL dari VITE_API_BASE_URL."
+  },
+  "opsional_usulan": [
+   "React Router untuk rute prototipe"
+  ],
+  "pengaturan": {
+   "index.html": "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">",
+   "css": "padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom) pada header dan BottomNav",
+   ".env": "VITE_API_BASE_URL=http://localhost:PORT (ganti PORT sesuai server)",
+   ".env.example": "VITE_API_BASE_URL=",
+   "aturan": "Variabel VITE_ terlihat di browser, jadi jangan simpan kunci rahasia di sana; .env tidak di-commit."
+  }
+ },
+ "token_desain": {
+  "warna": {
+   "brand": "#374521",
+   "tombol": "#5C7030",
+   "aksen_kartu": "#AAA35D",
+   "sorotan": "#EFE842",
+   "latar_info": "#F4F2D3",
+   "tombol_sekunder": "#E8E7C4",
+   "ilustrasi": "#CBC66E",
+   "status_cocok": "#3EE589",
+   "aksen_tanah": "#A47B12",
+   "jalur_sewa": "#95590F",
+   "error": "#D83333",
+   "positif": "#16794A",
+   "peringatan": "#B45309",
+   "informasi": "#1D5FC4",
+   "teks": "#141414",
+   "latar_aplikasi": "#F9F9F1"
+  },
+  "tipografi": {
+   "font": "Inter",
+   "skala_panduan": {
+    "judul": "24 Bold",
+    "subjudul": "18 Semi Bold",
+    "isi": "14 Regular",
+    "keterangan": "12 Regular"
+   },
+   "catatan": "Layar juga memakai 10-13 px. Ikuti ukuran pada daftar elemen; bila teks terlalu kecil di HP, naikkan minimal 12 px."
+  },
+  "bayangan": {
+   "kartu": "0 4px 14px rgba(0,0,0,0.08)",
+   "kartu_tegas": "0 4px 14px rgba(0,0,0,0.09)"
+  },
+  "blur_lapisan": "12px pada elemen dekoratif",
+  "logo": {
+   "lebar_minimum": "90 px",
+   "ruang_kosong": "selebar satu huruf",
+   "larangan": "jangan diregangkan atau diganti warna sembarang"
+  },
+  "ukuran_acuan": {
+   "lebar": 390,
+   "tinggi": 844
+  }
+ },
+ "komponen": {
+  "Button": {
+   "varian": [
+    "primer (#374521, teks putih)",
+    "sekunder (#E8E7C4, teks #374521)",
+    "aksi (#5C7030)",
+    "destruktif (#D83333)",
+    "garis",
+    "nonaktif"
+   ],
+   "state": [
+    "default",
+    "hover",
+    "focus",
+    "disabled",
+    "loading"
+   ]
+  },
+  "Input": {
+   "varian": [
+    "normal",
+    "fokus (garis brand)",
+    "error (garis dan pesan #D83333)"
+   ],
+   "aturan": "Label selalu tampil; pesan error di bawah field."
+  },
+  "Card": "Latar putih, sudut membulat, bayangan kartu.",
+  "Chip": "Filter pilihan tunggal; aktif berlatar brand.",
+  "StatusBadge": [
+   "Menunggu",
+   "Terkunci",
+   "Ditolak",
+   "Draf",
+   "Cocok",
+   "Kurang",
+   "Baru",
+   "Basi",
+   "Belum lunas",
+   "Uang muka"
+  ],
+  "BottomNav": {
+   "item": [
+    "Beranda",
+    "Petani",
+    "tombol tengah +",
+    "Harga",
+    "Lainnya"
+   ],
+   "aturan": "Menempel di bawah; item aktif ditandai. Tombol tengah ke daftar petani baru."
+  },
+  "PageHeader": "Tombol kembali bulat 40x40, judul, subjudul.",
+  "Modal": "Latar gelap, dua tombol; tutup dengan Batal atau Escape.",
+  "Toast": "Varian positif, error, netral; tampil satu saja.",
+  "Alert": "Varian informasi, positif, peringatan, error; bisa ditutup.",
+  "EmptyErrorState": "Ilustrasi, ikon, judul, penjelasan, tombol utama dan kedua.",
+  "Skeleton": "Dipakai saat memuat.",
+  "FooterIllustration": "Ilustrasi sawah di bagian bawah form; tidak boleh menutupi tombol."
+ },
+ "aset": {
+  "perlu_diekspor_dari_figma": [
+   "logo TANZORA (SVG)",
+   "ilustrasi sawah (kepala dan kaki halaman)",
+   "ikon home, users, chart, grid, search, warn, wifi",
+   "gambar komoditas: cabai, padi, bawang, tomat, jagung, sayur",
+   "gambar alat: traktor, alat panen, pengering",
+   "avatar petani"
+  ],
+  "folder": "src/assets"
+ },
+ "layar_referensi": [
+  "43 Katalog Komoditas dan Alat",
+  "44 Palet Warna",
+  "45 Komponen dan Tipografi",
+  "53 Panduan Logo"
+ ],
+ "alur_prototipe": {
+  "titik_awal": [
+   "Tanzora -> 52. Splash",
+   "Flow 1 -> 54. Daftar Invoice"
+  ],
+  "alur_utama": {
+   "akses": [
+    "52 Splash",
+    "1 Login",
+    "2 Beranda"
+   ],
+   "daftar_akun": [
+    "1 Login",
+    "47 Daftar Akun",
+    "48 Menunggu Persetujuan",
+    "1 Login"
+   ],
+   "jual_panen": [
+    "2 Beranda",
+    "6 Input Lot",
+    "7 Estimasi dan Pembeli",
+    "9 Persetujuan Draf",
+    "23 Konfirmasi",
+    "19 Berhasil",
+    "27 Draf Pesan",
+    "32 Rencana Terkunci"
+   ],
+   "sewa_alat": [
+    "2 Beranda",
+    "8 Sewa Alat",
+    "28 Draf Sewa",
+    "23 Konfirmasi",
+    "19 Berhasil"
+   ],
+   "invoice": [
+    "11 Lainnya",
+    "54 Daftar Invoice",
+    "55/56/57 Detail"
+   ]
+  }
+ },
+ "integrasi_api": {
+  "base_url": "import.meta.env.VITE_API_BASE_URL",
+  "endpoint": [
+   "GET /api/health",
+   "GET /api/exchange-rate",
+   "GET /api/berita",
+   "POST /api/pricing/recommend",
+   "POST /api/pricing/approve",
+   "GET /api/history"
+  ],
+  "aturan": [
+   "Satu berkas src/lib/api.js untuk semua fetch",
+   "Tampilkan loading, kosong, dan error pada setiap permintaan",
+   "Cegah kirim ganda",
+   "Nama field request harus dicocokkan dengan kode server"
+  ]
+ },
+ "responsif": [
+  "Acuan 360-430 px",
+  "Di tablet dan laptop: konten di tengah, lebar maksimum sekitar 430 px",
+  "Tanpa geser samping",
+  "Perhatikan safe-area perangkat"
+ ],
+ "aksesibilitas": [
+  "Target sentuh minimal 44 px",
+  "Kontras teks cukup",
+  "Fokus keyboard terlihat",
+  "Status tidak hanya dibedakan dengan warna",
+  "Label pada semua input dan ikon tombol"
+ ],
+ "struktur_folder": [
+  "src/components",
+  "src/pages",
+  "src/lib/api.js",
+  "src/mock",
+  "src/assets",
+  "src/routes.jsx"
+ ],
+ "urutan_pengerjaan": [
+  "Token Tailwind dan font",
+  "Komponen bersama",
+  "Rute dan BottomNav",
+  "Halaman yang punya endpoint (6, 7, 9, 29, 2, 51)",
+  "Halaman lain dengan data contoh",
+  "State error, kosong, loading, modal",
+  "Uji alur dan responsif"
+ ],
+ "kriteria_selesai": [
+  "Semua interaksi prototipe berjalan",
+  "Warna dan teks sesuai JSON",
+  "Tidak ada kunci rahasia di front end",
+  "Tidak ada error di konsol"
+ ],
+ "catatan_perbaikan_desain": [
+  "55 Invoice Penjualan: kotak total kosong; isi dengan Total tagihan Rp4.920.000.",
+  "31 Tolak Draf: \"Tolak dan hitung ulang\" selalu ke jalur jual (6); untuk draf sewa arahkan ke 8.",
+  "23 Dialog Konfirmasi: teks dan tombol Batal hanya untuk draf jual; buat dinamis untuk sewa.",
+  "Riwayat rekomendasi dari backend belum punya layar khusus; gunakan 29 Daftar Draf.",
+  "Login dan akun belum punya endpoint; jangan anggap aman sebelum ada autentikasi di server."
+ ],
+ "layar": [
+  {
+   "nomor": 1,
+   "nama": "1. Login",
+   "modul": "Akses dan Akun",
+   "frame_figma": "1:2",
+   "rute": "/login",
+   "tujuan": "Masuk sebagai pengurus atau admin",
+   "prompt": "Buat \"1. Login\" (/login): Masuk sebagai pengurus atau admin. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "aset \"Ilustrasi\" @0,0 390x400",
+    "aset \"logo TANZORA\" @11,373 117x63",
+    "teks \"Masuk sebagai pengurus atau admin\" @28,434 226x16 | Inter Regular 13px #6B7565",
+    "kotak \"Card\" @28,478 334x58 | isi #FFFFFF | radius 14 | bayangan",
+    "kotak \"Card\" @-200,486 390x484 | isi #F9F9F1 | radius 32 | bayangan",
+    "teks \"Username\" @42,486 49x12 | Inter Regular 10px #6B7565",
+    "teks \"pengurus.contoh\" @42,505 106x16 | Inter Medium 13px #1C2B1D",
+    "kotak \"Card\" @28,548 334x58 | isi #FFFFFF | radius 14 | bayangan",
+    "teks \"Kata sandi\" @42,556 50x12 | Inter Regular 10px #6B7565",
+    "teks \"••••••••\" @42,575 56x16 | Inter Medium 13px #1C2B1D",
+    "kotak \"Button / Masuk\" @28,640 334x52 | isi #374521 | radius 26",
+    "teks \"Masuk\" @174,658 42x16 | Inter Semi Bold 13px #FFFFFF",
+    "teks \"Lupa kata sandi? Hubungi admin koperasi.\" @28,712 242x15 | Inter Medium 12px #5C7030",
+    "teks \"Belum punya akun? Daftar\" @28,744 167x16 | Inter Bold 13px #374521"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Masuk"
+     ],
+     "tujuan": "2. Beranda",
+     "rute": "/",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Belum punya akun? Daftar"
+     ],
+     "tujuan": "47. Daftar Akun",
+     "rute": "/daftar",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 2,
+   "nama": "2. Beranda",
+   "modul": "Beranda dan Menu",
+   "frame_figma": "1:30",
+   "rute": "/",
+   "tujuan": "Beranda: sapaan, pencarian, draf menunggu, menu cepat, berita",
+   "prompt": "Buat \"2. Beranda\" (/): Beranda: sapaan, pencarian, draf menunggu, menu cepat, berita. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Berita: GET /api/berita (ada di backend). Draf menunggu: belum ada endpoint, pakai data contoh.",
+   "elemen": [
+    "kotak \"Gradasi atas\" @0,0 390x200 | isi grad:#DFE2B4>#F9F9F1",
+    "kotak \"Rectangle\" @330,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"3\" @359,47 7x12 | Inter Bold 10px #FFFFFF",
+    "teks \"Halo, Pengurus\" @20,96 132x22 | Inter Semi Bold 18px #1C2B1D",
+    "kotak \"Rectangle\" @20,132 350x48 | isi #FFFFFF | radius 14 | bayangan",
+    "aset \"Ikon / search\" @36,146 20x20",
+    "teks \"Cari petani…\" @66,147 72x15 | Inter Regular 12px #6B7565",
+    "aset \"Ilustrasi\" @20,188 350x120",
+    "kotak \"Rectangle\" @20,320 350x112 | isi #AAA35D | radius 20 | bayangan",
+    "teks \"Perlu persetujuan\" @36,334 129x18 | Inter Semi Bold 15px #1C2B1D",
+    "kotak \"Ellipse\" @290,350 56x56 | isi #F4F2D3",
+    "teks \"2 draf menunggu keputusan Anda\" @36,358 177x13 | Inter Regular 11px #1C2B1D",
+    "aset \"Ikon / check\" @304,364 28x28",
+    "kotak \"Button / Tinjau draf\" @36,384 130x34 | isi #374521 | radius 17",
+    "teks \"Tinjau draf\" @72,395 58x13 | Inter Semi Bold 11px #FFFFFF",
+    "kotak \"Ellipse\" @32,450 56x56 | isi #E8E7C4",
+    "kotak \"Ellipse\" @122,450 56x56 | isi #E8E7C4",
+    "kotak \"Ellipse\" @212,450 56x56 | isi #E8E7C4",
+    "kotak \"Ellipse\" @302,450 56x56 | isi #E8E7C4",
+    "aset \"Ikon / leaf\" @46,464 28x28",
+    "aset \"Ikon / tool\" @136,464 28x28",
+    "aset \"Ikon / users\" @226,464 28x28",
+    "aset \"Ikon / chart\" @316,464 28x28",
+    "teks \"Jual Panen\" @24,512 72x12 | Inter Medium 10px #1C2B1D",
+    "teks \"Sewa Alat\" @114,512 72x12 | Inter Medium 10px #1C2B1D",
+    "teks \"Petani\" @204,512 72x12 | Inter Medium 10px #1C2B1D",
+    "teks \"Harga\" @294,512 72x12 | Inter Medium 10px #1C2B1D",
+    "teks \"Berita pertanian terkini\" @20,542 167x18 | Inter Semi Bold 15px #141414",
+    "teks \"Lihat semua\" @292,544 65x13 | Inter Semi Bold 11px #374521",
+    "kotak \"Rectangle\" @20,570 350x92 | isi #FFFFFF | radius 12",
+    "teks \"HARGA · CONTOH\" @108,582 88x12 | Inter Semi Bold 10px #B45309",
+    "kotak \"Rectangle\" @32,584 64x64 | isi #E8E7C4 | radius 12",
+    "teks \"Harga cabai di tingkat produsen naik pekan ini\" @108,598 250x30 | Inter Semi Bold 12px #141414",
+    "teks \"Sumber contoh · 2 jam lalu\" @108,638 126x12 | Inter Regular 10px #6B7565",
+    "kotak \"Button / +\" @167,742 56x56 | isi #5C7030 | radius 28",
+    "teks \"+\" @186,755 18x31 | Inter Semi Bold 26px #FFFFFF",
+    "kotak \"Rectangle\" @0,768 390x76 | isi #FFFFFF | radius 26 | bayangan",
+    "aset \"Ikon / home\" @29,778 20x20",
+    "aset \"Ikon / users\" @107,778 20x20",
+    "aset \"Ikon / chart\" @263,778 20x20",
+    "aset \"Ikon / grid\" @341,778 20x20",
+    "teks \"Beranda\" @0,802 78x12 | Inter Semi Bold 10px #374521",
+    "teks \"Petani\" @78,802 78x12 | Inter Regular 10px #6B7565",
+    "teks \"Harga\" @234,802 78x12 | Inter Regular 10px #6B7565",
+    "teks \"Lainnya\" @312,802 78x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @128,830 134x5 | isi #1C2B1D | radius 3"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "search",
+      "Cari petani…",
+      "Petani",
+      "users"
+     ],
+     "tujuan": "3. Petani dan Lahan",
+     "rute": "/petani",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Tinjau draf"
+     ],
+     "tujuan": "29. Daftar Draf",
+     "rute": "/draf",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Jual Panen"
+     ],
+     "tujuan": "6. Jual Panen - Input Lot",
+     "rute": "/jual",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Sewa Alat"
+     ],
+     "tujuan": "8. Sewa Alat",
+     "rute": "/sewa",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Harga",
+      "chart"
+     ],
+     "tujuan": "10. Harga Pasar",
+     "rute": "/harga",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "grid",
+      "Lainnya"
+     ],
+     "tujuan": "11. Lainnya",
+     "rute": "/lainnya",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "+"
+     ],
+     "tujuan": "5. Daftar Petani Baru",
+     "rute": "/petani/baru",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "3"
+     ],
+     "tujuan": "50. Dashboard Ringkasan",
+     "rute": "/ringkasan",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Lihat semua"
+     ],
+     "tujuan": "51. Berita Pertanian",
+     "rute": "/berita",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 3,
+   "nama": "3. Petani dan Lahan",
+   "modul": "Petani dan Lahan",
+   "frame_figma": "1:88",
+   "rute": "/petani",
+   "tujuan": "Daftar dan pencarian petani",
+   "prompt": "Buat \"3. Petani dan Lahan\" (/petani): Daftar dan pencarian petani. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "kotak \"Gradasi atas\" @0,0 390x140 | isi grad:#DFE2B4>#F9F9F1",
+    "teks \"Petani dan Lahan\" @20,88 168x24 | Inter Bold 20px #374521",
+    "kotak \"Card\" @20,128 350x48 | isi #FFFFFF | radius 24 | bayangan",
+    "teks \"⌕  Nama, ID, atau nomor HP\" @40,142 157x15 | Inter Regular 12px #6B7565",
+    "kotak \"Button / Semua\" @20,192 65x34 | isi #374521 | radius 17",
+    "kotak \"Button / Anggota\" @93,192 79x34 | isi #FFFFFF | radius 17",
+    "kotak \"Button / Non-anggota\" @180,192 107x34 | isi #FFFFFF | radius 17",
+    "teks \"Semua\" @33,202 40x15 | Inter Semi Bold 12px #FFFFFF",
+    "teks \"Anggota\" @108,202 50x15 | Inter Semi Bold 12px #374521",
+    "teks \"Non-anggota\" @195,202 78x15 | Inter Semi Bold 12px #374521",
+    "kotak \"Card\" @20,244 350x72 | isi #FFFFFF | radius 18 | bayangan",
+    "kotak \"Ellipse\" @32,256 48x48 | isi #E8E7C4",
+    "teks \"Pak Budi\" @92,258 55x16 | Inter Semi Bold 13px #1C2B1D",
+    "kotak \"Button / Anggota\" @286,267 74x26 | isi #E8E7C4 | radius 13",
+    "teks \"Anggota\" @302,274 42x12 | Inter Semi Bold 10px #374521",
+    "teks \"PTN-001 · Blok A · Cabai\" @92,282 128x13 | Inter Regular 11px #6B7565",
+    "kotak \"Card\" @20,328 350x72 | isi #FFFFFF | radius 18 | bayangan",
+    "kotak \"Ellipse\" @32,340 48x48 | isi #E8E7C4",
+    "teks \"Bu Sari\" @92,342 45x16 | Inter Semi Bold 13px #1C2B1D",
+    "kotak \"Button / Anggota\" @286,351 74x26 | isi #E8E7C4 | radius 13",
+    "teks \"Anggota\" @302,358 42x12 | Inter Semi Bold 10px #374521",
+    "teks \"PTN-002 · Blok B · Padi\" @92,366 122x13 | Inter Regular 11px #6B7565",
+    "kotak \"Card\" @20,412 350x72 | isi #FFFFFF | radius 18 | bayangan",
+    "kotak \"Ellipse\" @32,424 48x48 | isi #E8E7C4",
+    "teks \"Pak Joko\" @92,426 57x16 | Inter Semi Bold 13px #1C2B1D",
+    "kotak \"Button / Non\" @286,435 74x26 | isi #E8E7C4 | radius 13",
+    "teks \"Non\" @313,442 20x12 | Inter Semi Bold 10px #374521",
+    "teks \"PTN-003 · Blok C · Bawang\" @92,450 142x13 | Inter Regular 11px #6B7565",
+    "kotak \"Card\" @20,496 350x72 | isi #FFFFFF | radius 18 | bayangan",
+    "kotak \"Ellipse\" @32,508 48x48 | isi #E8E7C4",
+    "teks \"Bu Wati\" @92,510 48x16 | Inter Semi Bold 13px #1C2B1D",
+    "kotak \"Button / Anggota\" @286,519 74x26 | isi #E8E7C4 | radius 13",
+    "teks \"Anggota\" @302,526 42x12 | Inter Semi Bold 10px #374521",
+    "teks \"PTN-004 · Blok A · Tomat\" @92,534 132x13 | Inter Regular 11px #6B7565",
+    "kotak \"Button / + Daftarkan petani ba\" @20,604 350x50 | isi #374521 | radius 25",
+    "teks \"+ Daftarkan petani baru\" @121,621 149x16 | Inter Semi Bold 13px #FFFFFF",
+    "kotak \"Button / +\" @167,742 56x56 | isi #5C7030 | radius 28",
+    "teks \"+\" @186,755 18x31 | Inter Semi Bold 26px #FFFFFF",
+    "kotak \"Card\" @0,768 390x76 | isi #FFFFFF | radius 26 | bayangan",
+    "aset \"Ikon / home\" @29,778 20x20",
+    "aset \"Ikon / users\" @107,778 20x20",
+    "aset \"Ikon / chart\" @263,778 20x20",
+    "aset \"Ikon / grid\" @341,778 20x20",
+    "teks \"Beranda\" @0,800 78x13 | Inter Regular 11px #6B7565",
+    "teks \"Petani\" @78,800 78x13 | Inter Semi Bold 11px #374521",
+    "teks \"Harga\" @234,800 78x13 | Inter Regular 11px #6B7565",
+    "teks \"Lainnya\" @312,800 78x13 | Inter Regular 11px #6B7565"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Pak Budi",
+      "PTN-001 · Blok A · Cabai",
+      "Anggota",
+      "Bu Sari",
+      "PTN-002 · Blok B · Padi",
+      "Pak Joko",
+      "PTN-003 · Blok C · Bawang",
+      "Non",
+      "Bu Wati",
+      "PTN-004 · Blok A · Tomat",
+      "farmer"
+     ],
+     "tujuan": "4. Profil Petani",
+     "rute": "/petani/:id",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "+ Daftarkan petani ba",
+      "+"
+     ],
+     "tujuan": "5. Daftar Petani Baru",
+     "rute": "/petani/baru",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Beranda",
+      "home"
+     ],
+     "tujuan": "2. Beranda",
+     "rute": "/",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Harga",
+      "chart"
+     ],
+     "tujuan": "10. Harga Pasar",
+     "rute": "/harga",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Lainnya",
+      "grid"
+     ],
+     "tujuan": "11. Lainnya",
+     "rute": "/lainnya",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 4,
+   "nama": "4. Profil Petani",
+   "modul": "Petani dan Lahan",
+   "frame_figma": "1:143",
+   "rute": "/petani/:id",
+   "tujuan": "Profil petani",
+   "prompt": "Buat \"4. Profil Petani\" (/petani/:id): Profil petani. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "aset \"Ilustrasi\" @0,0 390x330",
+    "kotak \"Button / ‹\" @20,44 40x40 | isi #FFFFFF | radius 20",
+    "kotak \"Button / ✎\" @330,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"‹\" @36,52 8x24 | Inter Semi Bold 20px #374521",
+    "teks \"✎\" @342,55 17x19 | Inter Semi Bold 16px #374521",
+    "kotak \"Button / 1/4\" @172,276 46x24 | isi #1C2B1D | radius 12",
+    "teks \"1/4\" @187,282 16x12 | Inter Semi Bold 10px #FFFFFF",
+    "kotak \"Rectangle\" @0,312 390x532 | isi #FFFFFF | radius 30 | bayangan",
+    "kotak \"Rectangle\" @318,332 50x54 | isi #E8E7C4 | radius 10",
+    "teks \"Pak Budi\" @24,334 84x24 | Inter Semi Bold 20px #1C2B1D",
+    "teks \"12\" @318,336 50x22 | Inter Bold 18px #374521",
+    "teks \"setor\" @318,362 50x12 | Inter Regular 10px #374521",
+    "teks \"PTN-001 · 0812-0000-0000 · Wilayah A\" @24,366 225x15 | Inter Regular 12px #6B7565",
+    "teks \"Deskripsi\" @24,406 59x16 | Inter Semi Bold 13px #1C2B1D",
+    "teks \"Anggota aktif, menanam cabai merah. Riwayat setor dan sewa tercatat di profil ini.\" @24,428 342x26 | Inter Regular 11px #6B7565",
+    "teks \"Detail petani\" @24,478 80x16 | Inter Semi Bold 13px #1C2B1D",
+    "kotak \"Ellipse\" @24,508 44x44 | isi #E8E7C4",
+    "kotak \"Ellipse\" @200,508 44x44 | isi #E8E7C4",
+    "teks \"Luas lahan\" @76,511 51x12 | Inter Regular 10px #6B7565",
+    "teks \"Status\" @252,511 31x12 | Inter Regular 10px #6B7565",
+    "aset \"Ikon / leaf\" @35,519 22x22",
+    "aset \"Ikon / users\" @211,519 22x22",
+    "teks \"0,8 ha\" @76,529 36x15 | Inter Semi Bold 12px #1C2B1D",
+    "teks \"Anggota\" @252,529 50x15 | Inter Semi Bold 12px #1C2B1D",
+    "kotak \"Ellipse\" @24,568 44x44 | isi #E8E7C4",
+    "kotak \"Ellipse\" @200,568 44x44 | isi #E8E7C4",
+    "teks \"Sewa alat\" @76,571 47x12 | Inter Regular 10px #6B7565",
+    "teks \"Persetujuan data\" @252,571 80x12 | Inter Regular 10px #6B7565",
+    "aset \"Ikon / tool\" @35,579 22x22",
+    "aset \"Ikon / check\" @211,579 22x22",
+    "teks \"4 kali\" @76,589 31x15 | Inter Semi Bold 12px #1C2B1D",
+    "teks \"Ya\" @252,589 15x15 | Inter Semi Bold 12px #1C2B1D",
+    "kotak \"Button / Buat draf jual panen\" @24,648 282x52 | isi #5C7030 | radius 26",
+    "kotak \"Button / +\" @316,648 52x52 | isi #E8E7C4 | radius 26",
+    "teks \"Buat draf jual panen\" @102,666 126x16 | Inter Semi Bold 13px #FFFFFF",
+    "teks \"Sewa\" @327,668 30x13 | Inter Semi Bold 11px #374521",
+    "kotak \"Button / +\" @167,742 56x56 | isi #5C7030 | radius 28",
+    "teks \"Sewa\" @180,764 30x13 | Inter Semi Bold 11px #FFFFFF",
+    "kotak \"Rectangle\" @0,768 390x76 | isi #FFFFFF | radius 26 | bayangan",
+    "aset \"Ikon / home\" @29,778 20x20",
+    "aset \"Ikon / users\" @107,778 20x20",
+    "aset \"Ikon / chart\" @263,778 20x20",
+    "aset \"Ikon / grid\" @341,778 20x20",
+    "teks \"Beranda\" @0,802 78x12 | Inter Regular 10px #6B7565",
+    "teks \"Petani\" @78,802 78x12 | Inter Semi Bold 10px #374521",
+    "teks \"Harga\" @234,802 78x12 | Inter Regular 10px #6B7565",
+    "teks \"Lainnya\" @312,802 78x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @128,830 134x5 | isi #1C2B1D | radius 3"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "✎"
+     ],
+     "tujuan": "26. Ubah Data Petani",
+     "rute": "/petani/:id/ubah",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Buat draf jual panen"
+     ],
+     "tujuan": "6. Jual Panen - Input Lot",
+     "rute": "/jual",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "+"
+     ],
+     "tujuan": "8. Sewa Alat",
+     "rute": "/sewa",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "home",
+      "Beranda"
+     ],
+     "tujuan": "2. Beranda",
+     "rute": "/",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "users",
+      "Petani"
+     ],
+     "tujuan": "3. Petani dan Lahan",
+     "rute": "/petani",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "chart",
+      "Harga"
+     ],
+     "tujuan": "10. Harga Pasar",
+     "rute": "/harga",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "grid",
+      "Lainnya"
+     ],
+     "tujuan": "11. Lainnya",
+     "rute": "/lainnya",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "+"
+     ],
+     "tujuan": "5. Daftar Petani Baru",
+     "rute": "/petani/baru",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "seluruh kartu atau area terkait"
+     ],
+     "tujuan": "25. Blok Lahan",
+     "rute": "/petani/:id/blok",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 5,
+   "nama": "5. Daftar Petani Baru",
+   "modul": "Petani dan Lahan",
+   "frame_figma": "1:189",
+   "rute": "/petani/baru",
+   "tujuan": "Form petani baru",
+   "prompt": "Buat \"5. Daftar Petani Baru\" (/petani/baru): Form petani baru. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "kotak \"Button / ‹\" @20,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"Daftar Petani Baru\" @72,44 161x22 | Inter Bold 18px #374521",
+    "teks \"‹\" @36,52 8x24 | Inter Semi Bold 20px #374521",
+    "kotak \"Ellipse\" @151,100 88x88 | isi #E8E7C4",
+    "kotak \"Ellipse\" @177,116 36x36 | isi #5C7030",
+    "kotak \"Ellipse\" @167,150 56x32 | isi #5C7030",
+    "kotak \"Ellipse\" @212,160 34x34 | isi #374521",
+    "aset \"Ikon / cam\" @220,168 18x18",
+    "kotak \"Card\" @20,208 350x58 | isi #FFFFFF | radius 14 | bayangan",
+    "teks \"Nama lengkap\" @34,216 68x12 | Inter Regular 10px #6B7565",
+    "teks \"Nama petani\" @34,235 79x16 | Inter Medium 13px #1C2B1D",
+    "kotak \"Card\" @20,278 350x58 | isi #FFFFFF | radius 14 | bayangan",
+    "teks \"Nomor HP\" @34,286 49x12 | Inter Regular 10px #6B7565",
+    "teks \"08xx-xxxx-xxxx\" @34,305 100x16 | Inter Medium 13px #1C2B1D",
+    "kotak \"Card\" @20,348 169x58 | isi #FFFFFF | radius 14 | bayangan",
+    "kotak \"Card\" @201,348 169x58 | isi #FFFFFF | radius 14 | bayangan",
+    "teks \"Wilayah\" @34,356 37x12 | Inter Regular 10px #6B7565",
+    "teks \"Luas lahan\" @215,356 51x12 | Inter Regular 10px #6B7565",
+    "teks \"Pilih\" @34,375 26x16 | Inter Medium 13px #1C2B1D",
+    "teks \"0,0 ha\" @215,375 39x16 | Inter Medium 13px #1C2B1D",
+    "kotak \"Card\" @20,418 350x58 | isi #FFFFFF | radius 14 | bayangan",
+    "teks \"Blok lahan\" @34,426 49x12 | Inter Regular 10px #6B7565",
+    "teks \"Pilih blok\" @34,445 56x16 | Inter Medium 13px #1C2B1D",
+    "teks \"Status anggota\" @20,494 87x15 | Inter Regular 12px #6B7565",
+    "kotak \"Button / Anggota\" @20,518 79x34 | isi #374521 | radius 17",
+    "kotak \"Button / Non-anggota\" @107,518 107x34 | isi #FFFFFF | radius 17",
+    "teks \"Anggota\" @35,528 50x15 | Inter Semi Bold 12px #FFFFFF",
+    "teks \"Non-anggota\" @122,528 78x15 | Inter Semi Bold 12px #374521",
+    "kotak \"Card\" @20,572 350x74 | isi #E8E7C4 | radius 18 | bayangan",
+    "teks \"☐  Petani menyetujui penggunaan datanya untuk layanan koperasi\" @36,584 318x30 | Inter Medium 12px #374521",
+    "aset \"Ilustrasi\" @0,664 390x180",
+    "kotak \"Button / + Simpan petani\" @20,680 350x52 | isi #374521 | radius 26",
+    "teks \"+ Simpan petani\" @144,698 102x16 | Inter Semi Bold 13px #FFFFFF"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "+ Simpan petani"
+     ],
+     "tujuan": "4. Profil Petani",
+     "rute": "/petani/:id",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 6,
+   "nama": "6. Jual Panen - Input Lot",
+   "modul": "Jalur A: Jual Panen",
+   "frame_figma": "1:221",
+   "rute": "/jual",
+   "tujuan": "Langkah 1: lot panen dan biaya",
+   "prompt": "Buat \"6. Jual Panen - Input Lot\" (/jual): Langkah 1: lot panen dan biaya. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "POST /api/pricing/recommend (ada di backend). Samakan nama field request dengan kode server.",
+   "elemen": [
+    "kotak \"Button / ‹\" @20,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"Jual Panen\" @72,44 96x22 | Inter Bold 18px #374521",
+    "teks \"‹\" @36,52 8x24 | Inter Semi Bold 20px #374521",
+    "teks \"Langkah 1 dari 3 · Pak Budi\" @72,70 140x13 | Inter Regular 11px #6B7565",
+    "kotak \"Button / 1 Lot & biaya\" @20,102 121x34 | isi #374521 | radius 17",
+    "kotak \"Button / 2 Estimasi\" @149,102 100x34 | isi #FFFFFF | radius 17",
+    "kotak \"Button / 3 Draf\" @257,102 72x34 | isi #FFFFFF | radius 17",
+    "teks \"1 Lot & biaya\" @44,112 73x15 | Inter Semi Bold 12px #FFFFFF",
+    "teks \"2 Estimasi\" @169,112 60x15 | Inter Semi Bold 12px #374521",
+    "teks \"3 Draf\" @275,112 36x15 | Inter Semi Bold 12px #374521",
+    "kotak \"Card\" @20,152 350x58 | isi #FFFFFF | radius 14 | bayangan",
+    "teks \"Komoditas\" @34,160 50x12 | Inter Regular 10px #6B7565",
+    "teks \"Cabai merah\" @34,179 79x16 | Inter Medium 13px #1C2B1D",
+    "kotak \"Card\" @20,222 169x58 | isi #FFFFFF | radius 14 | bayangan",
+    "kotak \"Card\" @201,222 169x58 | isi #FFFFFF | radius 14 | bayangan",
+    "teks \"Mutu\" @34,230 25x12 | Inter Regular 10px #6B7565",
+    "teks \"Berat bersih\" @215,230 58x12 | Inter Regular 10px #6B7565",
+    "teks \"A\" @34,249 10x16 | Inter Medium 13px #1C2B1D",
+    "teks \"120 kg\" @215,249 41x16 | Inter Medium 13px #1C2B1D",
+    "kotak \"Card\" @20,292 169x58 | isi #FFFFFF | radius 14 | bayangan",
+    "kotak \"Card\" @201,292 169x58 | isi #FFFFFF | radius 14 | bayangan",
+    "teks \"Tanggal panen\" @34,300 70x12 | Inter Regular 10px #6B7565",
+    "teks \"Sisa umur simpan\" @215,300 84x12 | Inter Regular 10px #6B7565",
+    "teks \"27 Des\" @34,319 43x16 | Inter Medium 13px #1C2B1D",
+    "teks \"3 hari\" @215,319 36x16 | Inter Medium 13px #1C2B1D",
+    "teks \"Biaya\" @20,372 40x18 | Inter Semi Bold 15px #1C2B1D",
+    "kotak \"Card\" @20,402 350x42 | isi #FFFFFF | radius 12 | bayangan",
+    "teks \"Produksi\" @36,414 50x15 | Inter Regular 12px #6B7565",
+    "teks \"Rp1.800.000\" @250,414 75x15 | Inter Semi Bold 12px #1C2B1D",
+    "kotak \"Card\" @20,452 350x42 | isi #FFFFFF | radius 12 | bayangan",
+    "teks \"Angkut\" @36,464 41x15 | Inter Regular 12px #6B7565",
+    "teks \"Rp150.000\" @250,464 64x15 | Inter Semi Bold 12px #1C2B1D",
+    "kotak \"Card\" @20,502 350x42 | isi #FFFFFF | radius 12 | bayangan",
+    "teks \"Sortir & kemas\" @36,514 83x15 | Inter Regular 12px #6B7565",
+    "teks \"Rp90.000\" @250,514 58x15 | Inter Semi Bold 12px #1C2B1D",
+    "kotak \"Card\" @20,552 350x42 | isi #FFFFFF | radius 12 | bayangan",
+    "teks \"Susut\" @36,564 33x15 | Inter Regular 12px #6B7565",
+    "teks \"Rp120.000\" @250,564 64x15 | Inter Semi Bold 12px #1C2B1D",
+    "kotak \"Card\" @20,602 350x42 | isi #FFFFFF | radius 12 | bayangan",
+    "teks \"Fee koperasi\" @36,614 72x15 | Inter Regular 12px #6B7565",
+    "teks \"Rp96.000\" @250,614 58x15 | Inter Semi Bold 12px #1C2B1D",
+    "kotak \"Button / Hitung estimasi\" @20,692 350x52 | isi #374521 | radius 26",
+    "teks \"Hitung estimasi\" @146,710 99x16 | Inter Semi Bold 13px #FFFFFF"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Hitung estimasi"
+     ],
+     "tujuan": "7. Estimasi dan Pembeli",
+     "rute": "/jual/estimasi",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 7,
+   "nama": "7. Estimasi dan Pembeli",
+   "modul": "Jalur A: Jual Panen",
+   "frame_figma": "1:266",
+   "rute": "/jual/estimasi",
+   "tujuan": "Langkah 2: estimasi harga dan pembeli cocok",
+   "prompt": "Buat \"7. Estimasi dan Pembeli\" (/jual/estimasi): Langkah 2: estimasi harga dan pembeli cocok. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Tampilkan safePricePerKg, targetBuyerPricePerKg, reasoning dari respons rekomendasi. Daftar pembeli: data contoh.",
+   "elemen": [
+    "kotak \"Button / ‹\" @20,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"Estimasi Harga\" @72,44 132x22 | Inter Bold 18px #374521",
+    "teks \"‹\" @36,52 8x24 | Inter Semi Bold 20px #374521",
+    "teks \"Cabai merah · 120 kg · contoh\" @72,70 155x13 | Inter Regular 11px #6B7565",
+    "kotak \"Card\" @20,100 350x180 | isi #374521 | radius 24 | bayangan",
+    "teks \"Pendapatan bersih petani\" @40,116 146x15 | Inter Regular 12px #F4F2D3",
+    "teks \"Rp4.464.000\" @40,138 198x36 | Inter Bold 30px #FFFFFF",
+    "teks \"Batas bawah\" @40,206 61x12 | Inter Regular 10px #E8E7C4",
+    "teks \"Harga target\" @148,206 60x12 | Inter Regular 10px #E8E7C4",
+    "teks \"Keuntungan\" @256,206 57x12 | Inter Regular 10px #E8E7C4",
+    "teks \"Rp18.800\" @40,228 61x16 | Inter Semi Bold 13px #EFE842",
+    "teks \"Rp41.000\" @148,228 61x16 | Inter Semi Bold 13px #EFE842",
+    "teks \"Rp2.664.000\" @256,228 83x16 | Inter Semi Bold 13px #EFE842",
+    "kotak \"Card\" @20,296 350x58 | isi #F4F2D3 | radius 18 | bayangan",
+    "teks \"Sumber: PIHPS · 27 Des · tingkat produsen\" @36,306 223x13 | Inter Medium 11px #1C2B1D",
+    "teks \"⚠ Umur simpan tinggal 3 hari\" @36,328 157x13 | Inter Semi Bold 11px #95590F",
+    "teks \"Pembeli cocok\" @20,374 106x18 | Inter Semi Bold 15px #1C2B1D",
+    "kotak \"Card\" @20,404 350x72 | isi #FFFFFF | radius 18 | bayangan",
+    "kotak \"Ellipse\" @32,416 48x48 | isi #E8E7C4",
+    "teks \"PT Pangan Contoh\" @92,418 117x16 | Inter Semi Bold 13px #1C2B1D",
+    "kotak \"Button / Cocok\" @286,427 74x26 | isi #3EE589 | radius 13",
+    "teks \"Cocok\" @307,434 32x12 | Inter Semi Bold 10px #374521",
+    "teks \"Batas Rp43.000 · tempo 7 hari\" @92,442 158x13 | Inter Regular 11px #6B7565",
+    "kotak \"Card\" @20,486 350x72 | isi #FFFFFF | radius 18 | bayangan",
+    "kotak \"Ellipse\" @32,498 48x48 | isi #E8E7C4",
+    "teks \"CV Sayur Contoh\" @92,500 108x16 | Inter Semi Bold 13px #1C2B1D",
+    "kotak \"Button / Kurang\" @286,509 74x26 | isi #EFE842 | radius 13",
+    "teks \"Kurang\" @306,516 35x12 | Inter Semi Bold 10px #374521",
+    "teks \"Volume maks. 80 kg\" @92,524 105x13 | Inter Regular 11px #6B7565",
+    "kotak \"Card\" @20,568 350x72 | isi #FFFFFF | radius 18 | bayangan",
+    "kotak \"Ellipse\" @32,580 48x48 | isi #E8E7C4",
+    "teks \"UD Makmur Contoh\" @92,582 124x16 | Inter Semi Bold 13px #1C2B1D",
+    "kotak \"Button / Rendah\" @286,591 74x26 | isi #EFE842 | radius 13",
+    "teks \"Rendah\" @305,598 37x12 | Inter Semi Bold 10px #374521",
+    "teks \"Batas Rp17.000 · di bawah\" @92,606 136x13 | Inter Regular 11px #6B7565",
+    "kotak \"Button / Susun draf penawaran\" @20,692 350x52 | isi #374521 | radius 26",
+    "teks \"Susun draf penawaran\" @124,710 142x16 | Inter Semi Bold 13px #FFFFFF"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Susun draf penawaran"
+     ],
+     "tujuan": "9. Persetujuan Draf",
+     "rute": "/draf/:id",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 8,
+   "nama": "8. Sewa Alat",
+   "modul": "Jalur B: Sewa Alat",
+   "frame_figma": "1:308",
+   "rute": "/sewa",
+   "tujuan": "Pilih alat dan jadwal",
+   "prompt": "Buat \"8. Sewa Alat\" (/sewa): Pilih alat dan jadwal. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "kotak \"Button / ‹\" @20,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"Sewa Alat\" @72,44 89x22 | Inter Bold 18px #374521",
+    "teks \"‹\" @36,52 8x24 | Inter Semi Bold 20px #374521",
+    "teks \"Jalur B · Bu Sari · contoh\" @72,70 127x13 | Inter Regular 11px #6B7565",
+    "kotak \"Button / Traktor\" @20,102 79x34 | isi #374521 | radius 17",
+    "kotak \"Button / Alat panen\" @107,102 100x34 | isi #FFFFFF | radius 17",
+    "kotak \"Button / Pengering\" @215,102 93x34 | isi #FFFFFF | radius 17",
+    "teks \"Traktor\" @38,112 43x15 | Inter Semi Bold 12px #FFFFFF",
+    "teks \"Alat panen\" @126,112 63x15 | Inter Semi Bold 12px #374521",
+    "teks \"Pengering\" @232,112 60x15 | Inter Semi Bold 12px #374521",
+    "kotak \"Card\" @20,152 169x58 | isi #FFFFFF | radius 14 | bayangan",
+    "kotak \"Card\" @201,152 169x58 | isi #FFFFFF | radius 14 | bayangan",
+    "teks \"Tanggal\" @34,160 38x12 | Inter Regular 10px #6B7565",
+    "teks \"Durasi\" @215,160 30x12 | Inter Regular 10px #6B7565",
+    "teks \"30 Des\" @34,179 45x16 | Inter Medium 13px #1C2B1D",
+    "teks \"1 hari\" @215,179 34x16 | Inter Medium 13px #1C2B1D",
+    "kotak \"Card\" @20,222 169x58 | isi #FFFFFF | radius 14 | bayangan",
+    "kotak \"Card\" @201,222 169x58 | isi #FFFFFF | radius 14 | bayangan",
+    "teks \"Luas\" @34,230 23x12 | Inter Regular 10px #6B7565",
+    "teks \"Blok lahan\" @215,230 49x12 | Inter Regular 10px #6B7565",
+    "teks \"1,2 ha\" @34,249 36x16 | Inter Medium 13px #1C2B1D",
+    "teks \"Blok B\" @215,249 39x16 | Inter Medium 13px #1C2B1D",
+    "teks \"Ketersediaan alat\" @20,298 127x18 | Inter Semi Bold 15px #1C2B1D",
+    "kotak \"Card\" @20,328 350x72 | isi #FFFFFF | radius 18 | bayangan",
+    "kotak \"Ellipse\" @32,340 48x48 | isi #E8E7C4",
+    "teks \"Traktor · Penyedia 1\" @92,342 123x16 | Inter Semi Bold 13px #1C2B1D",
+    "kotak \"Button / Tersedia\" @286,351 74x26 | isi #3EE589 | radius 13",
+    "teks \"Tersedia\" @302,358 42x12 | Inter Semi Bold 10px #374521",
+    "teks \"Rp600.000 per hari\" @92,366 101x13 | Inter Regular 11px #6B7565",
+    "kotak \"Card\" @20,410 350x72 | isi #FFFFFF | radius 18 | bayangan",
+    "kotak \"Ellipse\" @32,422 48x48 | isi #E8E7C4",
+    "teks \"Traktor · Penyedia 2\" @92,424 125x16 | Inter Semi Bold 13px #1C2B1D",
+    "kotak \"Button / Penuh\" @286,433 74x26 | isi #EFE842 | radius 13",
+    "teks \"Penuh\" @308,440 31x12 | Inter Semi Bold 10px #374521",
+    "teks \"Penuh 30 Des · bisa 31 Des\" @92,448 142x13 | Inter Regular 11px #6B7565",
+    "kotak \"Card\" @20,500 350x170 | isi #FFFFFF | radius 18 | bayangan",
+    "teks \"Tarif\" @36,514 26x15 | Inter Regular 12px #6B7565",
+    "teks \"Rp600.000\" @258,514 66x15 | Inter Semi Bold 12px #1C2B1D",
+    "teks \"Operator\" @36,544 51x15 | Inter Regular 12px #6B7565",
+    "teks \"Rp150.000\" @258,544 64x15 | Inter Semi Bold 12px #1C2B1D",
+    "teks \"BBM\" @36,574 27x15 | Inter Regular 12px #6B7565",
+    "teks \"Rp120.000\" @258,574 64x15 | Inter Semi Bold 12px #1C2B1D",
+    "teks \"Antar-jemput\" @36,604 75x15 | Inter Regular 12px #6B7565",
+    "teks \"Rp80.000\" @258,604 58x15 | Inter Semi Bold 12px #1C2B1D",
+    "teks \"Total (uang muka Rp285.000)\" @36,634 173x15 | Inter Semi Bold 12px #374521",
+    "teks \"Rp950.000\" @258,634 66x15 | Inter Semi Bold 12px #1C2B1D",
+    "kotak \"Button / Susun draf sewa\" @20,692 350x52 | isi #374521 | radius 26",
+    "teks \"Susun draf sewa\" @143,710 105x16 | Inter Semi Bold 13px #FFFFFF"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Susun draf sewa"
+     ],
+     "tujuan": "28. Draf Sewa Alat",
+     "rute": "/sewa/draf",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 9,
+   "nama": "9. Persetujuan Draf",
+   "modul": "Draf dan Persetujuan",
+   "frame_figma": "1:360",
+   "rute": "/draf/:id",
+   "tujuan": "Tinjau, setujui, ubah, atau tolak draf",
+   "prompt": "Buat \"9. Persetujuan Draf\" (/draf/:id): Tinjau, setujui, ubah, atau tolak draf. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "POST /api/pricing/approve (ada di backend), field decision dan revisedPricePerKg.",
+   "elemen": [
+    "kotak \"Button / ‹\" @20,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"Tinjau Draf\" @72,44 97x22 | Inter Bold 18px #374521",
+    "teks \"‹\" @36,52 8x24 | Inter Semi Bold 20px #374521",
+    "teks \"Penawaran · versi 1 · menunggu\" @72,70 165x13 | Inter Regular 11px #6B7565",
+    "aset \"Ilustrasi\" @20,100 350x150",
+    "kotak \"Card\" @20,266 350x210 | isi #FFFFFF | radius 18 | bayangan",
+    "teks \"Cabai merah 120 kg · Mutu A\" @36,280 209x18 | Inter Bold 15px #374521",
+    "teks \"Pembeli: PT Pangan Contoh\nHarga penawaran: Rp41.000/kg\nPendapatan bersih: Rp4.464.000\nKeuntungan: Rp2.664.000\nTempo bayar: 7 hari\nSumber harga: PIHPS, 27 Des\" @36,312 318x90 | Inter Regular 12px #1C2B1D",
+    "kotak \"Card\" @20,492 350x70 | isi #F4F2D3 | radius 18 | bayangan",
+    "teks \"⚠ Alasan & risiko: umur simpan 3 hari, segera kirim agar susut tidak bertambah.\" @36,504 318x30 | Inter Medium 12px #95590F",
+    "kotak \"Card\" @20,578 350x58 | isi #FFFFFF | radius 14 | bayangan",
+    "teks \"Catatan / alasan (wajib jika ubah atau tolak)\" @34,586 206x12 | Inter Regular 10px #6B7565",
+    "teks \"Tulis catatan\" @34,605 80x16 | Inter Medium 13px #1C2B1D",
+    "kotak \"Button / ✓ Setujui & kunci\" @20,656 350x50 | isi #374521 | radius 25",
+    "teks \"✓ Setujui & kunci\" @141,673 108x16 | Inter Semi Bold 13px #FFFFFF",
+    "kotak \"Button / Ubah\" @20,716 169x46 | isi #E8E7C4 | radius 23",
+    "kotak \"Button / Tolak\" @201,716 169x46 | isi #FFFFFF | radius 23",
+    "teks \"Ubah\" @88,731 34x16 | Inter Semi Bold 13px #374521",
+    "teks \"Tolak\" @269,731 34x16 | Inter Semi Bold 13px #95590F",
+    "teks \"Pesan hanya dikirim oleh pengurus setelah diperiksa. Semua keputusan masuk audit log.\" @20,778 350x26 | Inter Regular 11px #6B7565"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "✓ Setujui & kunci"
+     ],
+     "tujuan": "23. Dialog Konfirmasi",
+     "rute": "modal",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Ubah"
+     ],
+     "tujuan": "30. Ubah Draf",
+     "rute": "/draf/:id/ubah",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Tolak"
+     ],
+     "tujuan": "31. Tolak Draf",
+     "rute": "/draf/:id/tolak",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 10,
+   "nama": "10. Harga Pasar",
+   "modul": "Harga dan Pembeli",
+   "frame_figma": "1:394",
+   "rute": "/harga",
+   "tujuan": "Harga pasar dan grafik",
+   "prompt": "Buat \"10. Harga Pasar\" (/harga): Harga pasar dan grafik. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Kurs: GET /api/exchange-rate (ada di backend). Harga komoditas: data contoh.",
+   "elemen": [
+    "kotak \"Gradasi atas\" @0,0 390x140 | isi grad:#DFE2B4>#F9F9F1",
+    "teks \"Harga Pasar\" @20,80 119x24 | Inter Bold 20px #374521",
+    "kotak \"Button / Harian\" @20,134 72x34 | isi #374521 | radius 17",
+    "kotak \"Button / 30 hari\" @100,134 79x34 | isi #FFFFFF | radius 17",
+    "kotak \"Button / 90 hari\" @187,134 79x34 | isi #FFFFFF | radius 17",
+    "teks \"Harian\" @37,144 38x15 | Inter Semi Bold 12px #FFFFFF",
+    "teks \"30 hari\" @119,144 41x15 | Inter Semi Bold 12px #374521",
+    "teks \"90 hari\" @206,144 41x15 | Inter Semi Bold 12px #374521",
+    "kotak \"Card\" @20,182 350x182 | isi #374521 | radius 24 | bayangan",
+    "teks \"Cabai merah · Rp/kg (contoh)\" @36,194 166x15 | Inter Regular 12px #F4F2D3",
+    "kotak \"Rectangle\" @312,224 26x120 | isi #EFE842 | radius 8",
+    "kotak \"Rectangle\" @222,240 26x104 | isi #AAA35D | radius 8",
+    "kotak \"Rectangle\" @177,252 26x92 | isi #AAA35D | radius 8",
+    "kotak \"Rectangle\" @267,256 26x88 | isi #AAA35D | radius 8",
+    "kotak \"Rectangle\" @87,266 26x78 | isi #AAA35D | radius 8",
+    "kotak \"Rectangle\" @132,278 26x66 | isi #AAA35D | radius 8",
+    "kotak \"Rectangle\" @42,284 26x60 | isi #AAA35D | radius 8",
+    "kotak \"Card\" @20,382 350x72 | isi #FFFFFF | radius 18 | bayangan",
+    "kotak \"Ellipse\" @32,394 48x48 | isi #E8E7C4",
+    "teks \"Cabai merah · Rp41.000\" @92,396 150x16 | Inter Semi Bold 13px #1C2B1D",
+    "kotak \"Button / Baru\" @286,405 74x26 | isi #3EE589 | radius 13",
+    "teks \"Baru\" @312,412 23x12 | Inter Semi Bold 10px #374521",
+    "teks \"A·produsen·Wil. A·PIHPS 27/12\" @92,420 136x11 | Inter Regular 9.5px #6B7565",
+    "kotak \"Card\" @20,464 350x72 | isi #FFFFFF | radius 18 | bayangan",
+    "kotak \"Ellipse\" @32,476 48x48 | isi #E8E7C4",
+    "teks \"Padi GKP · Rp6.800\" @92,478 122x16 | Inter Semi Bold 13px #1C2B1D",
+    "kotak \"Button / Baru\" @286,487 74x26 | isi #3EE589 | radius 13",
+    "teks \"Baru\" @312,494 23x12 | Inter Semi Bold 10px #374521",
+    "teks \"GKP·produsen·Wil. A·Bapanas 27/12\" @92,502 160x11 | Inter Regular 9.5px #6B7565",
+    "kotak \"Card\" @20,546 350x72 | isi #FFFFFF | radius 18 | bayangan",
+    "kotak \"Ellipse\" @32,558 48x48 | isi #E8E7C4",
+    "teks \"Bawang merah · Rp29.000\" @92,560 166x16 | Inter Semi Bold 13px #1C2B1D",
+    "kotak \"Button / Basi\" @286,569 74x26 | isi #EFE842 | radius 13",
+    "teks \"Basi\" @313,576 21x12 | Inter Semi Bold 10px #374521",
+    "teks \"A·produsen·Wil. A·BPS 18/12\" @92,584 126x11 | Inter Regular 9.5px #6B7565",
+    "kotak \"Card\" @20,628 350x48 | isi #E8E7C4 | radius 18 | bayangan",
+    "teks \"BMKG: hujan ringan · Kurs BI: diperbarui 27/12\" @36,643 263x15 | Inter Medium 12px #374521",
+    "kotak \"Button / Input harga lokal man\" @20,690 350x48 | isi #374521 | radius 24",
+    "teks \"Input harga lokal manual\" @118,706 154x16 | Inter Semi Bold 13px #FFFFFF",
+    "kotak \"Button / +\" @167,742 56x56 | isi #5C7030 | radius 28",
+    "teks \"+\" @186,755 18x31 | Inter Semi Bold 26px #FFFFFF",
+    "kotak \"Card\" @0,768 390x76 | isi #FFFFFF | radius 26 | bayangan",
+    "aset \"Ikon / home\" @29,778 20x20",
+    "aset \"Ikon / users\" @107,778 20x20",
+    "aset \"Ikon / chart\" @263,778 20x20",
+    "aset \"Ikon / grid\" @341,778 20x20",
+    "teks \"Beranda\" @0,800 78x13 | Inter Regular 11px #6B7565",
+    "teks \"Petani\" @78,800 78x13 | Inter Regular 11px #6B7565",
+    "teks \"Harga\" @234,800 78x13 | Inter Semi Bold 11px #374521",
+    "teks \"Lainnya\" @312,800 78x13 | Inter Regular 11px #6B7565"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Input harga lokal man"
+     ],
+     "tujuan": "33. Input Harga Manual",
+     "rute": "/harga/input",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Beranda",
+      "home"
+     ],
+     "tujuan": "2. Beranda",
+     "rute": "/",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Petani",
+      "users"
+     ],
+     "tujuan": "3. Petani dan Lahan",
+     "rute": "/petani",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Lainnya",
+      "grid"
+     ],
+     "tujuan": "11. Lainnya",
+     "rute": "/lainnya",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "+"
+     ],
+     "tujuan": "5. Daftar Petani Baru",
+     "rute": "/petani/baru",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 11,
+   "nama": "11. Lainnya",
+   "modul": "Beranda dan Menu",
+   "frame_figma": "1:451",
+   "rute": "/lainnya",
+   "tujuan": "Menu lainnya",
+   "prompt": "Buat \"11. Lainnya\" (/lainnya): Menu lainnya. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "kotak \"Gradasi atas\" @0,0 390x140 | isi grad:#DFE2B4>#F9F9F1",
+    "aset \"logo TANZORA\" @136,13 117x63",
+    "kotak \"Button / Keluar\" @266,40 104x36 | isi #FFFFFF | radius 24",
+    "teks \"Akun Saya\" @285,50 67x16 | Inter Semi Bold 13px #95590F",
+    "teks \"Menu Lainnya\" @20,80 136x24 | Inter Bold 20px #374521",
+    "kotak \"Card\" @20,128 350x72 | isi #FFFFFF | radius 18 | bayangan",
+    "kotak \"Ellipse\" @32,140 48x48 | isi #E8E7C4",
+    "teks \"Persetujuan\" @92,142 76x16 | Inter Semi Bold 13px #1C2B1D",
+    "aset \"Ikon / Persetujuan\" @44,148 24x24",
+    "teks \"Daftar draf dan rencana terkunci\" @92,166 169x13 | Inter Regular 11px #6B7565",
+    "kotak \"Card\" @20,212 350x72 | isi #FFFFFF | radius 18 | bayangan",
+    "kotak \"Ellipse\" @32,224 48x48 | isi #E8E7C4",
+    "teks \"Pembeli\" @92,226 51x16 | Inter Semi Bold 13px #1C2B1D",
+    "teks \"Daftar dan kebutuhan pembeli\" @92,250 158x13 | Inter Regular 11px #6B7565",
+    "kotak \"Card\" @20,296 350x72 | isi #FFFFFF | radius 18 | bayangan",
+    "kotak \"Ellipse\" @32,308 48x48 | isi #E8E7C4",
+    "teks \"Penyedia dan Alat\" @92,310 113x16 | Inter Semi Bold 13px #1C2B1D",
+    "teks \"Tarif dan jadwal\" @92,334 83x13 | Inter Regular 11px #6B7565",
+    "kotak \"Card\" @20,380 350x72 | isi #FFFFFF | radius 18 | bayangan",
+    "kotak \"Ellipse\" @32,392 48x48 | isi #E8E7C4",
+    "teks \"Laporan dan Audit\" @92,394 116x16 | Inter Semi Bold 13px #1C2B1D",
+    "aset \"Ikon / Laporan dan Audit\" @44,400 24x24",
+    "teks \"Audit log, ekspor CSV / PDF\" @92,418 145x13 | Inter Regular 11px #6B7565",
+    "kotak \"Card\" @20,464 350x72 | isi #FFFFFF | radius 18 | bayangan",
+    "kotak \"Ellipse\" @32,476 48x48 | isi #E8E7C4",
+    "teks \"Akun dan Hak Akses\" @92,478 130x16 | Inter Semi Bold 13px #1C2B1D",
+    "aset \"Ikon / Akun dan Hak Akses\" @44,484 24x24",
+    "kotak \"Button / Admin\" @286,487 74x26 | isi #E8E7C4 | radius 13",
+    "teks \"Admin\" @307,494 32x12 | Inter Semi Bold 10px #374521",
+    "teks \"Khusus Admin\" @92,502 74x13 | Inter Regular 11px #6B7565",
+    "kotak \"Card\" @20,548 350x72 | isi #FFFFFF | radius 18 | bayangan",
+    "kotak \"Ellipse\" @32,560 48x48 | isi #E8E7C4",
+    "teks \"Master Data & Fee\" @92,562 115x16 | Inter Semi Bold 13px #1C2B1D",
+    "aset \"Ikon / Master Data & Fee\" @44,568 24x24",
+    "kotak \"Button / Admin\" @286,571 74x26 | isi #E8E7C4 | radius 13",
+    "teks \"Admin\" @307,578 32x12 | Inter Semi Bold 10px #374521",
+    "teks \"Khusus Admin\" @92,586 74x13 | Inter Regular 11px #6B7565",
+    "kotak \"Kartu / Invoice\" @20,633 350x72 | isi #FFFFFF | radius 18",
+    "kotak \"Rectangle\" @32,645 48x48 | isi #E8E7C4 | radius 24",
+    "teks \"Invoice\" @92,647 45x16 | Inter Semi Bold 13px #141414",
+    "teks \"Rp\" @48,660 17x16 | Inter Bold 13px #374521",
+    "teks \"Tagihan penjualan dan sewa\" @92,671 147x13 | Inter Regular 11px #6B7565",
+    "kotak \"Button / +\" @167,742 56x56 | isi #5C7030 | radius 28",
+    "teks \"+\" @186,755 18x31 | Inter Semi Bold 26px #FFFFFF",
+    "kotak \"Card\" @0,768 390x76 | isi #FFFFFF | radius 26 | bayangan",
+    "aset \"Ikon / home\" @29,778 20x20",
+    "aset \"Ikon / users\" @107,778 20x20",
+    "aset \"Ikon / chart\" @263,778 20x20",
+    "aset \"Ikon / grid\" @341,778 20x20",
+    "teks \"Beranda\" @0,800 78x13 | Inter Regular 11px #6B7565",
+    "teks \"Petani\" @78,800 78x13 | Inter Regular 11px #6B7565",
+    "teks \"Harga\" @234,800 78x13 | Inter Regular 11px #6B7565",
+    "teks \"Lainnya\" @312,800 78x13 | Inter Semi Bold 11px #374521"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Persetujuan",
+      "Daftar draf dan rencana terkun"
+     ],
+     "tujuan": "29. Daftar Draf",
+     "rute": "/draf",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Pembeli",
+      "Daftar dan kebutuhan pembeli",
+      "basket"
+     ],
+     "tujuan": "34. Daftar Pembeli",
+     "rute": "/pembeli",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Penyedia dan Alat",
+      "Tarif dan jadwal",
+      "tractor"
+     ],
+     "tujuan": "36. Penyedia dan Alat",
+     "rute": "/alat",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Laporan dan Audit",
+      "Audit log, ekspor CSV / PDF"
+     ],
+     "tujuan": "39. Laporan",
+     "rute": "/laporan",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Akun dan Hak Akses",
+      "Khusus Admin",
+      "Admin"
+     ],
+     "tujuan": "40. Akun dan Hak Akses",
+     "rute": "/admin/akun",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Master Data & Fee",
+      "Khusus Admin",
+      "Admin"
+     ],
+     "tujuan": "41. Master Data dan Fee",
+     "rute": "/admin/master",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Keluar"
+     ],
+     "tujuan": "42. Akun Saya",
+     "rute": "/akun",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Beranda",
+      "home"
+     ],
+     "tujuan": "2. Beranda",
+     "rute": "/",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Petani",
+      "users"
+     ],
+     "tujuan": "3. Petani dan Lahan",
+     "rute": "/petani",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Harga",
+      "chart"
+     ],
+     "tujuan": "10. Harga Pasar",
+     "rute": "/harga",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "+"
+     ],
+     "tujuan": "5. Daftar Petani Baru",
+     "rute": "/petani/baru",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Invoice"
+     ],
+     "tujuan": "54. Daftar Invoice",
+     "rute": "/invoice",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 12,
+   "nama": "12. Error Server 500",
+   "modul": "Error dan Kondisi",
+   "frame_figma": "4:408",
+   "rute": "/error/500",
+   "tujuan": "Server bermasalah",
+   "prompt": "Buat \"12. Error Server 500\" (/error/500): Server bermasalah. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "aset \"Ilustrasi\" @45,110 300x240",
+    "kotak \"Ellipse\" @159,314 72x72 | isi #F4F2D3",
+    "aset \"Ikon / warn\" @177,332 36x36",
+    "teks \"Server sedang bermasalah\" @30,420 330x23 | Inter Semi Bold 19px #1C2B1D",
+    "teks \"Data Anda aman. Coba lagi beberapa saat. Kode: 500\" @45,466 300x30 | Inter Regular 12px #6B7565",
+    "kotak \"Button / Coba lagi\" @40,580 310x52 | isi #5C7030 | radius 26",
+    "teks \"Coba lagi\" @166,598 59x16 | Inter Semi Bold 13px #FFFFFF",
+    "kotak \"Button / Ke beranda\" @40,646 310x52 | isi #FFFFFF | radius 26",
+    "teks \"Ke beranda\" @159,664 72x16 | Inter Semi Bold 13px #374521"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Coba lagi"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Ke beranda"
+     ],
+     "tujuan": "2. Beranda",
+     "rute": "/",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 13,
+   "nama": "13. Tidak Ada Internet",
+   "modul": "Error dan Kondisi",
+   "frame_figma": "4:464",
+   "rute": "state: offline",
+   "tujuan": "Tidak ada internet",
+   "prompt": "Buat \"13. Tidak Ada Internet\" (state: offline): Tidak ada internet. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "aset \"Ilustrasi\" @45,110 300x240",
+    "kotak \"Ellipse\" @159,314 72x72 | isi #F4F2D3",
+    "aset \"Ikon / wifi\" @177,332 36x36",
+    "teks \"Tidak ada koneksi internet\" @30,420 330x23 | Inter Semi Bold 19px #1C2B1D",
+    "teks \"Periksa jaringan Anda. Perubahan belum tersimpan ke server.\" @45,466 300x30 | Inter Regular 12px #6B7565",
+    "kotak \"Button / Coba lagi\" @40,580 310x52 | isi #5C7030 | radius 26",
+    "teks \"Coba lagi\" @166,598 59x16 | Inter Semi Bold 13px #FFFFFF",
+    "kotak \"Button / Kembali\" @40,646 310x52 | isi #FFFFFF | radius 26",
+    "teks \"Kembali\" @170,664 51x16 | Inter Semi Bold 13px #374521"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Coba lagi",
+      "Kembali"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    }
+   ]
+  },
+  {
+   "nomor": 14,
+   "nama": "14. Halaman Tidak Ditemukan",
+   "modul": "Error dan Kondisi",
+   "frame_figma": "4:520",
+   "rute": "*",
+   "tujuan": "Halaman 404",
+   "prompt": "Buat \"14. Halaman Tidak Ditemukan\" (*): Halaman 404. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "aset \"Ilustrasi\" @45,110 300x240",
+    "kotak \"Ellipse\" @159,314 72x72 | isi #F4F2D3",
+    "aset \"Ikon / search\" @177,332 36x36",
+    "teks \"Halaman tidak ditemukan\" @30,420 330x23 | Inter Semi Bold 19px #1C2B1D",
+    "teks \"Tautan salah atau data sudah dipindahkan. Kode: 404\" @45,466 300x30 | Inter Regular 12px #6B7565",
+    "kotak \"Button / Ke beranda\" @40,580 310x52 | isi #5C7030 | radius 26",
+    "teks \"Ke beranda\" @159,598 72x16 | Inter Semi Bold 13px #FFFFFF",
+    "kotak \"Button / Kembali\" @40,646 310x52 | isi #FFFFFF | radius 26",
+    "teks \"Kembali\" @170,664 51x16 | Inter Semi Bold 13px #374521"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Ke beranda"
+     ],
+     "tujuan": "2. Beranda",
+     "rute": "/",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Kembali"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    }
+   ]
+  },
+  {
+   "nomor": 15,
+   "nama": "15. Akses Ditolak",
+   "modul": "Error dan Kondisi",
+   "frame_figma": "4:576",
+   "rute": "/error/403",
+   "tujuan": "Akses ditolak",
+   "prompt": "Buat \"15. Akses Ditolak\" (/error/403): Akses ditolak. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "aset \"Ilustrasi\" @45,110 300x240",
+    "kotak \"Ellipse\" @159,314 72x72 | isi #F4F2D3",
+    "aset \"Ikon / lock\" @177,332 36x36",
+    "teks \"Anda tidak punya akses\" @30,420 330x23 | Inter Semi Bold 19px #1C2B1D",
+    "teks \"Menu ini khusus Admin. Kode: 403\" @45,466 300x15 | Inter Regular 12px #6B7565",
+    "kotak \"Button / Ke beranda\" @40,580 310x52 | isi #5C7030 | radius 26",
+    "teks \"Ke beranda\" @159,598 72x16 | Inter Semi Bold 13px #FFFFFF",
+    "kotak \"Button / Hubungi admin\" @40,646 310x52 | isi #FFFFFF | radius 26",
+    "teks \"Hubungi admin\" @148,664 95x16 | Inter Semi Bold 13px #374521"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Ke beranda"
+     ],
+     "tujuan": "2. Beranda",
+     "rute": "/",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 16,
+   "nama": "16. Sesi Berakhir",
+   "modul": "Error dan Kondisi",
+   "frame_figma": "4:632",
+   "rute": "state: sesi berakhir",
+   "tujuan": "Sesi berakhir",
+   "prompt": "Buat \"16. Sesi Berakhir\" (state: sesi berakhir): Sesi berakhir. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "aset \"Ilustrasi\" @45,110 300x240",
+    "kotak \"Ellipse\" @159,314 72x72 | isi #F4F2D3",
+    "aset \"Ikon / clock\" @177,332 36x36",
+    "teks \"Sesi Anda berakhir\" @30,420 330x23 | Inter Semi Bold 19px #1C2B1D",
+    "teks \"Demi keamanan, silakan masuk kembali.\" @45,466 300x15 | Inter Regular 12px #6B7565",
+    "kotak \"Button / Masuk lagi\" @40,580 310x52 | isi #5C7030 | radius 26",
+    "teks \"Masuk lagi\" @161,598 68x16 | Inter Semi Bold 13px #FFFFFF"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Masuk lagi"
+     ],
+     "tujuan": "1. Login",
+     "rute": "/login",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 17,
+   "nama": "17. Pencarian Kosong",
+   "modul": "Error dan Kondisi",
+   "frame_figma": "4:686",
+   "rute": "state: kosong",
+   "tujuan": "Pencarian petani kosong",
+   "prompt": "Buat \"17. Pencarian Kosong\" (state: kosong): Pencarian petani kosong. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "aset \"Ilustrasi\" @45,110 300x240",
+    "kotak \"Ellipse\" @159,314 72x72 | isi #F4F2D3",
+    "aset \"Ikon / search\" @177,332 36x36",
+    "teks \"Petani tidak ditemukan\" @30,420 330x23 | Inter Semi Bold 19px #1C2B1D",
+    "teks \"Cek ejaan, ID, atau nomor HP. Jika belum ada, daftarkan.\" @45,466 300x30 | Inter Regular 12px #6B7565",
+    "kotak \"Button / Daftarkan petani\" @40,580 310x52 | isi #5C7030 | radius 26",
+    "teks \"Daftarkan petani\" @143,598 105x16 | Inter Semi Bold 13px #FFFFFF",
+    "kotak \"Button / Hapus pencarian\" @40,646 310x52 | isi #FFFFFF | radius 26",
+    "teks \"Hapus pencarian\" @142,664 107x16 | Inter Semi Bold 13px #374521"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Daftarkan petani"
+     ],
+     "tujuan": "5. Daftar Petani Baru",
+     "rute": "/petani/baru",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Hapus pencarian"
+     ],
+     "tujuan": "3. Petani dan Lahan",
+     "rute": "/petani",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 18,
+   "nama": "18. Gagal Tarik Harga",
+   "modul": "Error dan Kondisi",
+   "frame_figma": "4:742",
+   "rute": "state: gagal harga",
+   "tujuan": "Harga terbaru gagal diambil",
+   "prompt": "Buat \"18. Gagal Tarik Harga\" (state: gagal harga): Harga terbaru gagal diambil. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "aset \"Ilustrasi\" @45,110 300x240",
+    "kotak \"Ellipse\" @159,314 72x72 | isi #F4F2D3",
+    "aset \"Ikon / chart\" @177,332 36x36",
+    "teks \"Harga terbaru gagal diambil\" @30,420 330x23 | Inter Semi Bold 19px #1C2B1D",
+    "teks \"Menampilkan data terakhir 18 Des. Periksa sebelum dipakai.\" @45,466 300x30 | Inter Regular 12px #6B7565",
+    "kotak \"Button / Input harga manual\" @40,580 310x52 | isi #5C7030 | radius 26",
+    "teks \"Input harga manual\" @135,598 121x16 | Inter Semi Bold 13px #FFFFFF",
+    "kotak \"Button / Coba lagi\" @40,646 310x52 | isi #FFFFFF | radius 26",
+    "teks \"Coba lagi\" @166,664 59x16 | Inter Semi Bold 13px #374521"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Input harga manual"
+     ],
+     "tujuan": "33. Input Harga Manual",
+     "rute": "/harga/input",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Coba lagi"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    }
+   ]
+  },
+  {
+   "nomor": 19,
+   "nama": "19. Berhasil",
+   "modul": "Error dan Kondisi",
+   "frame_figma": "4:798",
+   "rute": "/sukses",
+   "tujuan": "Rencana berhasil dikunci",
+   "prompt": "Buat \"19. Berhasil\" (/sukses): Rencana berhasil dikunci. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "aset \"Ilustrasi\" @45,110 300x240",
+    "kotak \"Ellipse\" @159,314 72x72 | isi #AAA35D",
+    "aset \"Ikon / check\" @177,332 36x36",
+    "teks \"Rencana berhasil dikunci\" @30,420 330x23 | Inter Semi Bold 19px #1C2B1D",
+    "teks \"Keputusan tercatat di audit log. Periksa pesan sebelum dikirim.\" @45,466 300x30 | Inter Regular 12px #6B7565",
+    "kotak \"Button / Lihat draf pesan\" @40,580 310x52 | isi #5C7030 | radius 26",
+    "teks \"Lihat draf pesan\" @144,598 102x16 | Inter Semi Bold 13px #FFFFFF",
+    "kotak \"Button / Ke beranda\" @40,646 310x52 | isi #FFFFFF | radius 26",
+    "teks \"Ke beranda\" @159,664 72x16 | Inter Semi Bold 13px #374521"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Lihat draf pesan"
+     ],
+     "tujuan": "27. Draf Penawaran dan Pesan",
+     "rute": "/jual/draf-pesan",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Ke beranda"
+     ],
+     "tujuan": "2. Beranda",
+     "rute": "/",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 20,
+   "nama": "20. Login Gagal",
+   "modul": "Akses dan Akun",
+   "frame_figma": "4:854",
+   "rute": "/login (state error)",
+   "tujuan": "Pesan gagal login, field bergaris merah",
+   "prompt": "Buat \"20. Login Gagal\" (/login (state error)): Pesan gagal login, field bergaris merah. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "aset \"Ilustrasi\" @0,0 390x300",
+    "kotak \"Rectangle\" @0,270 390x574 | isi #F9F9F1 | radius 32 | bayangan",
+    "kotak \"Rectangle\" @28,350 334x58 | isi #FDECEC | radius 8 | garis #D83333",
+    "teks \"Username atau kata sandi salah. Coba periksa kembali.\" @44,358 302x13 | Inter Medium 11px #D83333",
+    "kotak \"Rectangle\" @28,426 334x58 | isi #FFFFFF | radius 14 | garis #D83333 | bayangan",
+    "teks \"Username\" @42,434 49x12 | Inter Regular 10px #6B7565",
+    "teks \"pengurus.contoh\" @42,453 106x16 | Inter Medium 13px #1C2B1D",
+    "kotak \"Rectangle\" @28,500 334x58 | isi #FFFFFF | radius 14 | garis #D83333 | bayangan",
+    "teks \"Kata sandi\" @42,508 50x12 | Inter Regular 10px #6B7565",
+    "teks \"••••••\" @42,527 42x16 | Inter Medium 13px #1C2B1D",
+    "kotak \"Button / Masuk\" @28,600 334x52 | isi #374521 | radius 26",
+    "teks \"Masuk\" @174,618 42x16 | Inter Semi Bold 13px #FFFFFF"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Masuk"
+     ],
+     "tujuan": "2. Beranda",
+     "rute": "/",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 21,
+   "nama": "21. Validasi Form",
+   "modul": "Error dan Kondisi",
+   "frame_figma": "4:913",
+   "rute": "state: validasi",
+   "tujuan": "Contoh validasi form",
+   "prompt": "Buat \"21. Validasi Form\" (state: validasi): Contoh validasi form. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "kotak \"Button / ‹\" @20,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"Daftar Petani Baru\" @72,50 152x21 | Inter Bold 17px #374521",
+    "teks \"‹\" @36,52 8x24 | Inter Semi Bold 20px #374521",
+    "kotak \"Rectangle\" @20,110 350x58 | isi #FFFFFF | radius 14 | garis #D83333 | bayangan",
+    "teks \"Nama lengkap\" @34,118 68x12 | Inter Regular 10px #6B7565",
+    "teks \"—\" @34,137 13x16 | Inter Medium 13px #1C2B1D",
+    "teks \"⚠ Nama wajib diisi\" @26,176 99x13 | Inter Regular 11px #D83333",
+    "kotak \"Rectangle\" @20,210 350x58 | isi #FFFFFF | radius 14 | garis #D83333 | bayangan",
+    "teks \"Nomor HP\" @34,218 49x12 | Inter Regular 10px #6B7565",
+    "teks \"0812\" @34,237 31x16 | Inter Medium 13px #1C2B1D",
+    "teks \"⚠ Nomor HP belum lengkap\" @26,276 147x13 | Inter Regular 11px #D83333",
+    "kotak \"Rectangle\" @20,310 350x58 | isi #FFFFFF | radius 14 | garis #D83333 | bayangan",
+    "teks \"Berat bersih\" @34,318 58x12 | Inter Regular 10px #6B7565",
+    "teks \"-5 kg\" @34,337 33x16 | Inter Medium 13px #1C2B1D",
+    "teks \"⚠ Angka harus lebih dari 0\" @26,376 140x13 | Inter Regular 11px #D83333",
+    "kotak \"Rectangle\" @20,410 350x58 | isi #FFFFFF | radius 14 | garis #D83333 | bayangan",
+    "teks \"Persetujuan data\" @34,418 80x12 | Inter Regular 10px #6B7565",
+    "teks \"Belum dicentang\" @34,437 105x16 | Inter Medium 13px #1C2B1D",
+    "teks \"⚠ Wajib disetujui petani\" @26,476 125x13 | Inter Regular 11px #D83333",
+    "kotak \"Button / Simpan petani\" @20,540 350x52 | isi #B9C2AE | radius 26",
+    "teks \"Simpan petani\" @150,558 90x16 | Inter Semi Bold 13px #FFFFFF",
+    "aset \"Ilustrasi\" @0,664 390x180"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    }
+   ]
+  },
+  {
+   "nomor": 22,
+   "nama": "22. Memuat Data",
+   "modul": "Error dan Kondisi",
+   "frame_figma": "4:981",
+   "rute": "state: loading",
+   "tujuan": "Skeleton memuat data",
+   "prompt": "Buat \"22. Memuat Data\" (state: loading): Skeleton memuat data. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "kotak \"Rectangle\" @20,60 180x22 | isi #E3E9D5 | radius 8",
+    "kotak \"Rectangle\" @20,108 350x48 | isi #E3E9D5 | radius 14",
+    "kotak \"Rectangle\" @20,176 350x120 | isi #E3E9D5 | radius 18",
+    "kotak \"Rectangle\" @20,318 350x72 | isi #FFFFFF | radius 18 | bayangan",
+    "kotak \"Ellipse\" @34,330 48x48 | isi #E3E9D5",
+    "kotak \"Rectangle\" @96,336 180x12 | isi #E3E9D5 | radius 6",
+    "kotak \"Rectangle\" @96,360 120x10 | isi #E3E9D5 | radius 5",
+    "kotak \"Rectangle\" @20,404 350x72 | isi #FFFFFF | radius 18 | bayangan",
+    "kotak \"Ellipse\" @34,416 48x48 | isi #E3E9D5",
+    "kotak \"Rectangle\" @96,422 180x12 | isi #E3E9D5 | radius 6",
+    "kotak \"Rectangle\" @96,446 120x10 | isi #E3E9D5 | radius 5",
+    "kotak \"Rectangle\" @20,490 350x72 | isi #FFFFFF | radius 18 | bayangan",
+    "kotak \"Ellipse\" @34,502 48x48 | isi #E3E9D5",
+    "kotak \"Rectangle\" @96,508 180x12 | isi #E3E9D5 | radius 6",
+    "kotak \"Rectangle\" @96,532 120x10 | isi #E3E9D5 | radius 5",
+    "kotak \"Rectangle\" @20,576 350x72 | isi #FFFFFF | radius 18 | bayangan",
+    "kotak \"Ellipse\" @34,588 48x48 | isi #E3E9D5",
+    "kotak \"Rectangle\" @96,594 180x12 | isi #E3E9D5 | radius 6",
+    "kotak \"Rectangle\" @96,618 120x10 | isi #E3E9D5 | radius 5",
+    "teks \"Memuat data…\" @0,680 390x15 | Inter Medium 12px #6B7565",
+    "kotak \"Button / +\" @167,742 56x56 | isi #5C7030 | radius 28",
+    "teks \"+\" @186,755 18x31 | Inter Semi Bold 26px #FFFFFF",
+    "kotak \"Rectangle\" @0,768 390x76 | isi #FFFFFF | radius 26 | bayangan",
+    "aset \"Ikon / home\" @29,778 20x20",
+    "aset \"Ikon / users\" @107,778 20x20",
+    "aset \"Ikon / chart\" @263,778 20x20",
+    "aset \"Ikon / grid\" @341,778 20x20",
+    "teks \"Beranda\" @0,802 78x12 | Inter Semi Bold 10px #374521",
+    "teks \"Petani\" @78,802 78x12 | Inter Regular 10px #6B7565",
+    "teks \"Harga\" @234,802 78x12 | Inter Regular 10px #6B7565",
+    "teks \"Lainnya\" @312,802 78x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @128,830 134x5 | isi #1C2B1D | radius 3"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "+"
+     ],
+     "tujuan": "5. Daftar Petani Baru",
+     "rute": "/petani/baru",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "seluruh kartu atau area terkait"
+     ],
+     "tujuan": "2. Beranda",
+     "rute": "/",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "seluruh kartu atau area terkait"
+     ],
+     "tujuan": "3. Petani dan Lahan",
+     "rute": "/petani",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "seluruh kartu atau area terkait"
+     ],
+     "tujuan": "10. Harga Pasar",
+     "rute": "/harga",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "seluruh kartu atau area terkait"
+     ],
+     "tujuan": "11. Lainnya",
+     "rute": "/lainnya",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 23,
+   "nama": "23. Dialog Konfirmasi",
+   "modul": "Notifikasi dan Dialog",
+   "frame_figma": "4:1019",
+   "rute": "modal",
+   "tujuan": "Konfirmasi sebelum mengunci rencana",
+   "prompt": "Buat \"23. Dialog Konfirmasi\" (modal): Konfirmasi sebelum mengunci rencana. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "aset \"Ilustrasi\" @0,0 390x400",
+    "kotak \"Rectangle\" @0,0 390x844 | isi #141414",
+    "kotak \"Rectangle\" @30,270 330x280 | isi #FFFFFF | radius 12",
+    "teks \"Setujui dan kunci rencana?\" @50,300 290x19 | Inter Bold 16px #141414",
+    "teks \"Penawaran cabai 120 kg akan dikunci. Perubahan setelahnya dibuat sebagai versi baru.\" @54,334 282x30 | Inter Regular 12px #6B7565",
+    "kotak \"Button / Ya, kunci\" @54,430 282x42 | isi #374521 | radius 8",
+    "teks \"Ya, kunci\" @167,443 57x16 | Inter Semi Bold 13px #FFFFFF",
+    "kotak \"Button / Batal\" @54,482 282x42 | isi #FFFFFF | radius 8 | garis #C9D1BC",
+    "teks \"Batal\" @179,495 32x16 | Inter Semi Bold 13px #141414"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Ya, kunci"
+     ],
+     "tujuan": "19. Berhasil",
+     "rute": "/sukses",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Batal"
+     ],
+     "tujuan": "9. Persetujuan Draf",
+     "rute": "/draf/:id",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 24,
+   "nama": "24. Notifikasi Toast",
+   "modul": "Notifikasi dan Dialog",
+   "frame_figma": "4:1077",
+   "rute": "komponen: Toast",
+   "tujuan": "Notifikasi sementara",
+   "prompt": "Buat \"24. Notifikasi Toast\" (komponen: Toast): Notifikasi sementara. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "teks \"Notifikasi Toast\" @20,50 138x22 | Inter Bold 18px #374521",
+    "teks \"Pesan ringan, sementara. Tampilkan satu saja.\" @20,82 240x13 | Inter Regular 11px #6B7565",
+    "teks \"positif\" @20,116 30x12 | Inter Regular 10px #6B7565",
+    "kotak \"Toast / positif\" @20,134 350x66 | isi #16794A | radius 8",
+    "teks \"×\" @346,146 11x19 | Inter Regular 16px #FFFFFF",
+    "teks \"Berhasil\" @68,148 51x16 | Inter Semi Bold 13px #FFFFFF",
+    "kotak \"Rectangle\" @34,156 22x22 | isi #FFFFFF | radius 11",
+    "teks \"✓\" @42,160 10x13 | Inter Bold 11px #16794A",
+    "teks \"Data petani tersimpan.\" @68,170 118x13 | Inter Regular 11px #FFFFFF",
+    "teks \"error\" @20,212 23x12 | Inter Regular 10px #6B7565",
+    "kotak \"Toast / error\" @20,230 350x66 | isi #D83333 | radius 8",
+    "teks \"×\" @346,242 11x19 | Inter Regular 16px #FFFFFF",
+    "teks \"Gagal menyimpan\" @68,244 113x16 | Inter Semi Bold 13px #FFFFFF",
+    "kotak \"Rectangle\" @34,252 22x22 | isi #FFFFFF | radius 11",
+    "teks \"✕\" @42,256 10x13 | Inter Bold 11px #D83333",
+    "teks \"Periksa koneksi, lalu coba lagi.\" @68,266 158x13 | Inter Regular 11px #FFFFFF",
+    "teks \"netral\" @20,308 28x12 | Inter Regular 10px #6B7565",
+    "kotak \"Toast / netral\" @20,326 350x66 | isi #141414 | radius 8",
+    "teks \"×\" @346,338 11x19 | Inter Regular 16px #FFFFFF",
+    "teks \"Pesan disalin\" @68,340 83x16 | Inter Semi Bold 13px #FFFFFF",
+    "kotak \"Rectangle\" @34,348 22x22 | isi #FFFFFF | radius 11",
+    "teks \"i\" @42,352 3x13 | Inter Bold 11px #141414",
+    "teks \"Tempel di aplikasi pesan Anda.\" @68,362 160x13 | Inter Regular 11px #FFFFFF"
+   ],
+   "interaksi": []
+  },
+  {
+   "nomor": 25,
+   "nama": "25. Blok Lahan",
+   "modul": "Petani dan Lahan",
+   "frame_figma": "11:2",
+   "rute": "/petani/:id/blok",
+   "tujuan": "Blok lahan",
+   "prompt": "Buat \"25. Blok Lahan\" (/petani/:id/blok): Blok lahan. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "kotak \"Button / ‹\" @20,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"Blok Lahan\" @72,44 91x21 | Inter Bold 17px #374521",
+    "teks \"‹\" @36,52 8x24 | Inter Semi Bold 20px #374521",
+    "teks \"Pak Budi · data contoh\" @72,70 107x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,100 350x52 | isi #FFFFFF | radius 14",
+    "teks \"ID blok\" @34,106 33x12 | Inter Regular 10px #6B7565",
+    "teks \"BLK-A01\" @34,125 49x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,158 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Lokasi\" @34,164 31x12 | Inter Regular 10px #6B7565",
+    "teks \"Blok A, Wilayah A\" @34,183 100x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,216 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Luas\" @34,222 23x12 | Inter Regular 10px #6B7565",
+    "teks \"0,8 ha\" @34,241 36x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,274 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Komoditas\" @34,280 50x12 | Inter Regular 10px #6B7565",
+    "teks \"Cabai merah\" @34,299 73x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Button / Simpan blok\" @20,338 350x46 | isi #374521 | radius 23",
+    "teks \"Simpan blok\" @156,353 78x16 | Inter Semi Bold 13px #FFFFFF",
+    "kotak \"Button / + Tambah blok\" @20,390 350x46 | isi #E8E7C4 | radius 23",
+    "teks \"+ Tambah blok\" @149,405 93x16 | Inter Semi Bold 13px #374521",
+    "aset \"Ilustrasi\" @0,664 390x180"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Simpan blok"
+     ],
+     "tujuan": "4. Profil Petani",
+     "rute": "/petani/:id",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 26,
+   "nama": "26. Ubah Data Petani",
+   "modul": "Petani dan Lahan",
+   "frame_figma": "11:69",
+   "rute": "/petani/:id/ubah",
+   "tujuan": "Ubah data petani",
+   "prompt": "Buat \"26. Ubah Data Petani\" (/petani/:id/ubah): Ubah data petani. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "kotak \"Button / ‹\" @20,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"Ubah Data Petani\" @72,44 143x21 | Inter Bold 17px #374521",
+    "teks \"‹\" @36,52 8x24 | Inter Semi Bold 20px #374521",
+    "teks \"ID PTN-001\" @72,70 55x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,100 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Nama lengkap\" @34,106 68x12 | Inter Regular 10px #6B7565",
+    "teks \"Pak Budi\" @34,125 50x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,158 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Nomor HP\" @34,164 49x12 | Inter Regular 10px #6B7565",
+    "teks \"0812-0000-0000\" @34,183 102x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,216 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Wilayah\" @34,222 37x12 | Inter Regular 10px #6B7565",
+    "teks \"Wilayah A\" @34,241 57x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,274 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Status anggota\" @34,280 73x12 | Inter Regular 10px #6B7565",
+    "teks \"Anggota\" @34,299 49x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,332 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Persetujuan penggunaan data\" @34,338 142x12 | Inter Regular 10px #6B7565",
+    "teks \"Disetujui\" @34,357 50x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Button / Simpan perubahan\" @20,396 350x46 | isi #374521 | radius 23",
+    "teks \"Simpan perubahan\" @136,411 119x16 | Inter Semi Bold 13px #FFFFFF",
+    "aset \"Ilustrasi\" @0,664 390x180"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Simpan perubahan"
+     ],
+     "tujuan": "4. Profil Petani",
+     "rute": "/petani/:id",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 27,
+   "nama": "27. Draf Penawaran dan Pesan",
+   "modul": "Jalur A: Jual Panen",
+   "frame_figma": "11:137",
+   "rute": "/jual/draf-pesan",
+   "tujuan": "Langkah 3: draf penawaran dan pesan",
+   "prompt": "Buat \"27. Draf Penawaran dan Pesan\" (/jual/draf-pesan): Langkah 3: draf penawaran dan pesan. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "kotak \"Button / ‹\" @20,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"Draf Penawaran dan Pesan\" @72,44 223x21 | Inter Bold 17px #374521",
+    "teks \"‹\" @36,52 8x24 | Inter Semi Bold 20px #374521",
+    "teks \"DRF-001 · versi 1 · disetujui\" @72,70 128x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,100 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Kepada\" @34,106 36x12 | Inter Regular 10px #6B7565",
+    "teks \"PT Pangan Contoh\" @34,125 107x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,158 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Isi penawaran\" @34,164 66x12 | Inter Regular 10px #6B7565",
+    "teks \"Cabai merah A, 120 kg, Rp41.000/kg\" @34,183 208x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,216 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Tempo bayar\" @34,222 62x12 | Inter Regular 10px #6B7565",
+    "teks \"7 hari\" @34,241 32x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,274 350x56 | isi #F4F2D3 | radius 14",
+    "teks \"Halo, kami menawarkan cabai merah mutu A 120 kg, Rp41.000/kg. Mohon konfirmasinya.\" @34,283 322x26 | Inter Medium 11px #374521",
+    "kotak \"Rectangle\" @20,338 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Ringkasan untuk petani\" @34,344 111x12 | Inter Regular 10px #6B7565",
+    "teks \"Estimasi bersih Rp4.464.000\" @34,363 166x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Button / Saya sudah periksa, k\" @20,402 350x46 | isi #374521 | radius 23",
+    "teks \"Saya sudah periksa, kirim\" @115,417 160x16 | Inter Semi Bold 13px #FFFFFF",
+    "kotak \"Button / Salin pesan\" @20,454 350x46 | isi #E8E7C4 | radius 23",
+    "teks \"Salin pesan\" @159,469 73x16 | Inter Semi Bold 13px #374521",
+    "aset \"Ilustrasi\" @0,664 390x180"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Saya sudah periksa, k"
+     ],
+     "tujuan": "32. Rencana Terkunci",
+     "rute": "/draf/terkunci",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 28,
+   "nama": "28. Draf Sewa Alat",
+   "modul": "Jalur B: Sewa Alat",
+   "frame_figma": "11:206",
+   "rute": "/sewa/draf",
+   "tujuan": "Tinjau draf sewa",
+   "prompt": "Buat \"28. Draf Sewa Alat\" (/sewa/draf): Tinjau draf sewa. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "kotak \"Button / ‹\" @20,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"Draf Sewa Alat\" @72,44 123x21 | Inter Bold 17px #374521",
+    "teks \"‹\" @36,52 8x24 | Inter Semi Bold 20px #374521",
+    "teks \"DRF-002 · versi 1 · menunggu\" @72,70 140x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,100 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Petani\" @34,106 30x12 | Inter Regular 10px #6B7565",
+    "teks \"Bu Sari · Blok B · 1,2 ha\" @34,125 129x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,158 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Alat\" @34,164 19x12 | Inter Regular 10px #6B7565",
+    "teks \"Traktor · Penyedia 1\" @34,183 113x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,216 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Jadwal\" @34,222 34x12 | Inter Regular 10px #6B7565",
+    "teks \"30 Des · 1 hari\" @34,241 82x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,274 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Total biaya\" @34,280 52x12 | Inter Regular 10px #6B7565",
+    "teks \"Rp950.000\" @34,299 64x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,332 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Uang muka\" @34,338 54x12 | Inter Regular 10px #6B7565",
+    "teks \"Rp285.000\" @34,357 64x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,390 350x56 | isi #F4F2D3 | radius 14",
+    "teks \"Ketersediaan dikonfirmasi ulang ke penyedia saat dikunci. Cuaca: hujan ringan.\" @34,399 322x26 | Inter Medium 11px #374521",
+    "kotak \"Button / Setujui dan kunci\" @20,460 350x46 | isi #374521 | radius 23",
+    "teks \"Setujui dan kunci\" @141,475 108x16 | Inter Semi Bold 13px #FFFFFF",
+    "kotak \"Button / Ubah draf\" @20,512 350x46 | isi #E8E7C4 | radius 23",
+    "teks \"Ubah draf\" @164,527 62x16 | Inter Semi Bold 13px #374521",
+    "kotak \"Button / Tolak\" @20,564 350x46 | isi #E8E7C4 | radius 23",
+    "teks \"Tolak\" @178,579 34x16 | Inter Semi Bold 13px #374521",
+    "aset \"Ilustrasi\" @0,664 390x180"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Setujui dan kunci"
+     ],
+     "tujuan": "23. Dialog Konfirmasi",
+     "rute": "modal",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Ubah draf"
+     ],
+     "tujuan": "30. Ubah Draf",
+     "rute": "/draf/:id/ubah",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Tolak"
+     ],
+     "tujuan": "31. Tolak Draf",
+     "rute": "/draf/:id/tolak",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 29,
+   "nama": "29. Daftar Draf",
+   "modul": "Draf dan Persetujuan",
+   "frame_figma": "11:280",
+   "rute": "/draf",
+   "tujuan": "Daftar draf",
+   "prompt": "Buat \"29. Daftar Draf\" (/draf): Daftar draf. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "GET /api/history (ada di backend).",
+   "elemen": [
+    "kotak \"Button / ‹\" @20,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"Daftar Draf\" @72,44 92x21 | Inter Bold 17px #374521",
+    "teks \"‹\" @36,52 8x24 | Inter Semi Bold 20px #374521",
+    "teks \"Semua status\" @72,70 65x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,100 350x66 | isi #FFFFFF | radius 16",
+    "kotak \"Button / Menunggu\" @292,108 68x24 | isi #E8E7C4 | radius 12",
+    "teks \"Penawaran cabai · Pak Budi\" @34,111 159x15 | Inter Semi Bold 12px #1C2B1D",
+    "teks \"Menunggu\" @303,115 47x11 | Inter Semi Bold 9px #374521",
+    "teks \"DRF-001 · jual · versi 1\" @34,137 105x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,174 350x66 | isi #FFFFFF | radius 16",
+    "kotak \"Button / Menunggu\" @292,182 68x24 | isi #E8E7C4 | radius 12",
+    "teks \"Sewa traktor · Bu Sari\" @34,185 125x15 | Inter Semi Bold 12px #1C2B1D",
+    "teks \"Menunggu\" @303,189 47x11 | Inter Semi Bold 9px #374521",
+    "teks \"DRF-002 · sewa · versi 1\" @34,211 115x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,248 350x66 | isi #FFFFFF | radius 16",
+    "kotak \"Button / Terkunci\" @292,256 68x24 | isi #E8E7C4 | radius 12",
+    "teks \"Penawaran padi · Pak Joko\" @34,259 155x15 | Inter Semi Bold 12px #1C2B1D",
+    "teks \"Terkunci\" @307,263 38x11 | Inter Semi Bold 9px #374521",
+    "teks \"DRF-003 · jual · versi 2\" @34,285 108x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,322 350x66 | isi #FFFFFF | radius 16",
+    "kotak \"Button / Ditolak\" @292,330 68x24 | isi #E8E7C4 | radius 12",
+    "teks \"Penawaran tomat · Bu Wati\" @34,333 156x15 | Inter Semi Bold 12px #1C2B1D",
+    "teks \"Ditolak\" @311,337 31x11 | Inter Semi Bold 9px #374521",
+    "teks \"DRF-004 · jual · versi 1\" @34,359 106x12 | Inter Regular 10px #6B7565",
+    "aset \"Ilustrasi\" @0,664 390x180"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Penawaran cabai · Pak Budi",
+      "DRF-001 · jual · versi 1",
+      "Menunggu",
+      "Sewa traktor · Bu Sari",
+      "DRF-002 · sewa · versi 1",
+      "Penawaran padi · Pak Joko",
+      "DRF-003 · jual · versi 2",
+      "Terkunci",
+      "Penawaran tomat · Bu Wati",
+      "DRF-004 · jual · versi 1",
+      "Ditolak",
+      "chili",
+      "tractor",
+      "rice",
+      "tomato"
+     ],
+     "tujuan": "9. Persetujuan Draf",
+     "rute": "/draf/:id",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "seluruh kartu atau area terkait"
+     ],
+     "tujuan": "28. Draf Sewa Alat",
+     "rute": "/sewa/draf",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 30,
+   "nama": "30. Ubah Draf",
+   "modul": "Draf dan Persetujuan",
+   "frame_figma": "11:351",
+   "rute": "/draf/:id/ubah",
+   "tujuan": "Ubah draf",
+   "prompt": "Buat \"30. Ubah Draf\" (/draf/:id/ubah): Ubah draf. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "POST /api/pricing/approve dengan harga revisi.",
+   "elemen": [
+    "kotak \"Button / ‹\" @20,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"Ubah Draf\" @72,44 84x21 | Inter Bold 17px #374521",
+    "teks \"‹\" @36,52 8x24 | Inter Semi Bold 20px #374521",
+    "teks \"Sistem menghitung ulang\" @72,70 120x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,100 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Harga penawaran\" @34,106 84x12 | Inter Regular 10px #6B7565",
+    "teks \"Rp40.000/kg\" @34,125 75x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,158 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Berat bersih\" @34,164 58x12 | Inter Regular 10px #6B7565",
+    "teks \"120 kg\" @34,183 38x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,216 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Tempo bayar\" @34,222 62x12 | Inter Regular 10px #6B7565",
+    "teks \"7 hari\" @34,241 32x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,274 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Alasan perubahan (wajib)\" @34,280 120x12 | Inter Regular 10px #6B7565",
+    "teks \"Permintaan pembeli\" @34,299 115x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,332 350x56 | isi #F4F2D3 | radius 14",
+    "teks \"Disimpan sebagai versi 2. Versi lama tetap tercatat.\" @34,341 322x13 | Inter Medium 11px #374521",
+    "kotak \"Button / Hitung ulang dan simp\" @20,402 350x46 | isi #374521 | radius 23",
+    "teks \"Hitung ulang dan simpan\" @117,417 156x16 | Inter Semi Bold 13px #FFFFFF",
+    "aset \"Ilustrasi\" @0,664 390x180"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Hitung ulang dan simp"
+     ],
+     "tujuan": "9. Persetujuan Draf",
+     "rute": "/draf/:id",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 31,
+   "nama": "31. Tolak Draf",
+   "modul": "Draf dan Persetujuan",
+   "frame_figma": "11:418",
+   "rute": "/draf/:id/tolak",
+   "tujuan": "Tolak draf dengan alasan",
+   "prompt": "Buat \"31. Tolak Draf\" (/draf/:id/tolak): Tolak draf dengan alasan. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "POST /api/pricing/approve untuk penolakan hanya jika backend mendukung; cek kode server.",
+   "elemen": [
+    "kotak \"Button / ‹\" @20,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"Tolak Draf\" @72,44 85x21 | Inter Bold 17px #374521",
+    "teks \"‹\" @36,52 8x24 | Inter Semi Bold 20px #374521",
+    "teks \"DRF-001\" @72,70 42x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,100 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Alasan penolakan (wajib)\" @34,106 118x12 | Inter Regular 10px #6B7565",
+    "teks \"Harga terlalu rendah\" @34,125 117x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,158 350x56 | isi #F4F2D3 | radius 14",
+    "teks \"Hitung ulang akan kembali ke jalur A atau B sesuai jenis draf.\" @34,167 322x13 | Inter Medium 11px #374521",
+    "kotak \"Button / Tolak dan hitung ulan\" @20,228 350x46 | isi #374521 | radius 23",
+    "teks \"Tolak dan hitung ulang\" @124,243 143x16 | Inter Semi Bold 13px #FFFFFF",
+    "kotak \"Button / Tolak tanpa hitung ul\" @20,280 350x46 | isi #E8E7C4 | radius 23",
+    "teks \"Tolak tanpa hitung ulang\" @118,295 155x16 | Inter Semi Bold 13px #374521",
+    "kotak \"Button / Batal\" @20,332 350x46 | isi #E8E7C4 | radius 23",
+    "teks \"Batal\" @179,347 32x16 | Inter Semi Bold 13px #374521",
+    "aset \"Ilustrasi\" @0,664 390x180"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Tolak dan hitung ulan"
+     ],
+     "tujuan": "6. Jual Panen - Input Lot",
+     "rute": "/jual",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Tolak tanpa hitung ul"
+     ],
+     "tujuan": "29. Daftar Draf",
+     "rute": "/draf",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Batal"
+     ],
+     "tujuan": "9. Persetujuan Draf",
+     "rute": "/draf/:id",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 32,
+   "nama": "32. Rencana Terkunci",
+   "modul": "Draf dan Persetujuan",
+   "frame_figma": "11:480",
+   "rute": "/draf/terkunci",
+   "tujuan": "Rencana yang sudah dikunci",
+   "prompt": "Buat \"32. Rencana Terkunci\" (/draf/terkunci): Rencana yang sudah dikunci. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "GET /api/history, saring yang disetujui.",
+   "elemen": [
+    "kotak \"Button / ‹\" @20,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"Rencana Terkunci\" @72,44 149x21 | Inter Bold 17px #374521",
+    "teks \"‹\" @36,52 8x24 | Inter Semi Bold 20px #374521",
+    "teks \"Jual dan sewa\" @72,70 68x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,100 350x66 | isi #FFFFFF | radius 16",
+    "kotak \"Button / Jual\" @292,108 68x24 | isi #E8E7C4 | radius 12",
+    "teks \"Jual padi · Pak Joko\" @34,111 114x15 | Inter Semi Bold 12px #1C2B1D",
+    "teks \"Jual\" @317,115 19x11 | Inter Semi Bold 9px #374521",
+    "teks \"DRF-003 · dikunci 26 Des\" @34,137 122x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,174 350x66 | isi #FFFFFF | radius 16",
+    "kotak \"Button / Sewa\" @292,182 68x24 | isi #E8E7C4 | radius 12",
+    "teks \"Sewa pengering · Bu Wati\" @34,185 148x15 | Inter Semi Bold 12px #1C2B1D",
+    "teks \"Sewa\" @314,189 24x11 | Inter Semi Bold 9px #374521",
+    "teks \"Dikunci 20 Des · jadwal terpakai\" @34,211 151x12 | Inter Regular 10px #6B7565",
+    "aset \"Ilustrasi\" @0,664 390x180"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    }
+   ]
+  },
+  {
+   "nomor": 33,
+   "nama": "33. Input Harga Manual",
+   "modul": "Harga dan Pembeli",
+   "frame_figma": "11:541",
+   "rute": "/harga/input",
+   "tujuan": "Input harga manual",
+   "prompt": "Buat \"33. Input Harga Manual\" (/harga/input): Input harga manual. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "kotak \"Button / ‹\" @20,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"Input Harga Manual\" @72,44 162x21 | Inter Bold 17px #374521",
+    "teks \"‹\" @36,52 8x24 | Inter Semi Bold 20px #374521",
+    "teks \"Wajib menyertakan sumber dan tanggal\" @72,70 187x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,100 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Komoditas\" @34,106 50x12 | Inter Regular 10px #6B7565",
+    "teks \"Bawang merah\" @34,125 86x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,158 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Mutu\" @34,164 25x12 | Inter Regular 10px #6B7565",
+    "teks \"A\" @34,183 9x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,216 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Tingkat harga\" @34,222 66x12 | Inter Regular 10px #6B7565",
+    "teks \"Produsen\" @34,241 55x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,274 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Wilayah\" @34,280 37x12 | Inter Regular 10px #6B7565",
+    "teks \"Wilayah A\" @34,299 57x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,332 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Harga per kg\" @34,338 61x12 | Inter Regular 10px #6B7565",
+    "teks \"Rp29.000\" @34,357 57x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,390 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Tanggal\" @34,396 38x12 | Inter Regular 10px #6B7565",
+    "teks \"27 Des 2026\" @34,415 73x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,448 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Sumber\" @34,454 37x12 | Inter Regular 10px #6B7565",
+    "teks \"Pasar lokal\" @34,473 63x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Button / Simpan harga\" @20,512 350x46 | isi #374521 | radius 23",
+    "teks \"Simpan harga\" @152,527 87x16 | Inter Semi Bold 13px #FFFFFF",
+    "aset \"Ilustrasi\" @0,664 390x180"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Simpan harga"
+     ],
+     "tujuan": "10. Harga Pasar",
+     "rute": "/harga",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 34,
+   "nama": "34. Daftar Pembeli",
+   "modul": "Harga dan Pembeli",
+   "frame_figma": "11:615",
+   "rute": "/pembeli",
+   "tujuan": "Daftar pembeli",
+   "prompt": "Buat \"34. Daftar Pembeli\" (/pembeli): Daftar pembeli. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "kotak \"Button / ‹\" @20,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"Daftar Pembeli\" @72,44 123x21 | Inter Bold 17px #374521",
+    "teks \"‹\" @36,52 8x24 | Inter Semi Bold 20px #374521",
+    "teks \"Nama, NIB, dan kontak\" @72,70 108x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,100 350x66 | isi #FFFFFF | radius 16",
+    "teks \"PT Pangan Contoh\" @34,111 108x15 | Inter Semi Bold 12px #1C2B1D",
+    "teks \"NIB 0000000000001 · 0811-0000-0001\" @34,137 187x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,174 350x66 | isi #FFFFFF | radius 16",
+    "teks \"CV Sayur Contoh\" @34,185 100x15 | Inter Semi Bold 12px #1C2B1D",
+    "teks \"NIB 0000000000002 · 0811-0000-0002\" @34,211 190x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,248 350x66 | isi #FFFFFF | radius 16",
+    "teks \"UD Makmur Contoh\" @34,259 114x15 | Inter Semi Bold 12px #1C2B1D",
+    "teks \"NIB 0000000000003 · 0811-0000-0003\" @34,285 191x12 | Inter Regular 10px #6B7565",
+    "kotak \"Button / + Tambah pembeli\" @20,328 350x46 | isi #374521 | radius 23",
+    "teks \"+ Tambah pembeli\" @137,343 116x16 | Inter Semi Bold 13px #FFFFFF",
+    "aset \"Ilustrasi\" @0,664 390x180"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "PT Pangan Contoh",
+      "NIB 0000000000001 · 0811-0000-",
+      "CV Sayur Contoh",
+      "NIB 0000000000002 · 0811-0000-",
+      "UD Makmur Contoh",
+      "NIB 0000000000003 · 0811-0000-"
+     ],
+     "tujuan": "35. Kebutuhan Pembeli",
+     "rute": "/pembeli/:id",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 35,
+   "nama": "35. Kebutuhan Pembeli",
+   "modul": "Harga dan Pembeli",
+   "frame_figma": "11:677",
+   "rute": "/pembeli/:id",
+   "tujuan": "Kebutuhan pembeli",
+   "prompt": "Buat \"35. Kebutuhan Pembeli\" (/pembeli/:id): Kebutuhan pembeli. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "kotak \"Button / ‹\" @20,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"Kebutuhan Pembeli\" @72,44 162x21 | Inter Bold 17px #374521",
+    "teks \"‹\" @36,52 8x24 | Inter Semi Bold 20px #374521",
+    "teks \"PT Pangan Contoh\" @72,70 89x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,100 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Komoditas\" @34,106 50x12 | Inter Regular 10px #6B7565",
+    "teks \"Cabai merah\" @34,125 73x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,158 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Mutu\" @34,164 25x12 | Inter Regular 10px #6B7565",
+    "teks \"A\" @34,183 9x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,216 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Volume\" @34,222 35x12 | Inter Regular 10px #6B7565",
+    "teks \"200 kg\" @34,241 40x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,274 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Batas harga\" @34,280 57x12 | Inter Regular 10px #6B7565",
+    "teks \"Rp43.000/kg\" @34,299 76x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,332 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Tempo bayar\" @34,338 62x12 | Inter Regular 10px #6B7565",
+    "teks \"7 hari\" @34,357 32x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,390 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Berlaku sampai\" @34,396 72x12 | Inter Regular 10px #6B7565",
+    "teks \"10 Jan 2027\" @34,415 70x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Button / Simpan kebutuhan\" @20,454 350x46 | isi #374521 | radius 23",
+    "teks \"Simpan kebutuhan\" @136,469 118x16 | Inter Semi Bold 13px #FFFFFF",
+    "aset \"Ilustrasi\" @0,664 390x180"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Simpan kebutuhan"
+     ],
+     "tujuan": "34. Daftar Pembeli",
+     "rute": "/pembeli",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 36,
+   "nama": "36. Penyedia dan Alat",
+   "modul": "Jalur B: Sewa Alat",
+   "frame_figma": "11:748",
+   "rute": "/alat",
+   "tujuan": "Penyedia dan alat",
+   "prompt": "Buat \"36. Penyedia dan Alat\" (/alat): Penyedia dan alat. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "kotak \"Button / ‹\" @20,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"Penyedia dan Alat\" @72,44 150x21 | Inter Bold 17px #374521",
+    "teks \"‹\" @36,52 8x24 | Inter Semi Bold 20px #374521",
+    "teks \"Data penyedia dan tarif\" @72,70 111x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,100 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Nama penyedia\" @34,106 74x12 | Inter Regular 10px #6B7565",
+    "teks \"Penyedia 1\" @34,125 62x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,158 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Kontak\" @34,164 33x12 | Inter Regular 10px #6B7565",
+    "teks \"0813-0000-0001\" @34,183 100x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,216 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Wilayah\" @34,222 37x12 | Inter Regular 10px #6B7565",
+    "teks \"Wilayah A\" @34,241 57x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,274 350x66 | isi #FFFFFF | radius 16",
+    "teks \"Traktor roda empat\" @34,285 112x15 | Inter Semi Bold 12px #1C2B1D",
+    "teks \"Jenis: traktor · Rp600.000 per hari\" @34,311 162x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,348 350x66 | isi #FFFFFF | radius 16",
+    "teks \"Mesin pengering\" @34,359 98x15 | Inter Semi Bold 12px #1C2B1D",
+    "teks \"Jenis: pengering · Rp500 per kg\" @34,385 150x12 | Inter Regular 10px #6B7565",
+    "kotak \"Button / + Tambah alat\" @20,428 350x46 | isi #374521 | radius 23",
+    "teks \"+ Tambah alat\" @151,443 89x16 | Inter Semi Bold 13px #FFFFFF",
+    "aset \"Ilustrasi\" @0,664 390x180"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "+ Tambah alat"
+     ],
+     "tujuan": "37. Jadwal Alat",
+     "rute": "/alat/:id/jadwal",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 37,
+   "nama": "37. Jadwal Alat",
+   "modul": "Jalur B: Sewa Alat",
+   "frame_figma": "11:816",
+   "rute": "/alat/:id/jadwal",
+   "tujuan": "Jadwal alat",
+   "prompt": "Buat \"37. Jadwal Alat\" (/alat/:id/jadwal): Jadwal alat. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "kotak \"Button / ‹\" @20,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"Jadwal Alat\" @72,44 98x21 | Inter Bold 17px #374521",
+    "teks \"‹\" @36,52 8x24 | Inter Semi Bold 20px #374521",
+    "teks \"Traktor · Penyedia 1\" @72,70 93x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,100 350x66 | isi #FFFFFF | radius 16",
+    "kotak \"Button / Diajukan\" @292,108 68x24 | isi #E8E7C4 | radius 12",
+    "teks \"JDW-001\" @34,111 55x15 | Inter Semi Bold 12px #1C2B1D",
+    "teks \"Diajukan\" @307,115 38x11 | Inter Semi Bold 9px #374521",
+    "teks \"Mulai 30 Des 08.00 · selesai 30 Des 16.00\" @34,137 198x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,174 350x66 | isi #FFFFFF | radius 16",
+    "kotak \"Button / Terpakai\" @292,182 68x24 | isi #E8E7C4 | radius 12",
+    "teks \"JDW-002\" @34,185 56x15 | Inter Semi Bold 12px #1C2B1D",
+    "teks \"Terpakai\" @307,189 38x11 | Inter Semi Bold 9px #374521",
+    "teks \"Mulai 2 Jan 08.00 · selesai 2 Jan 16.00\" @34,211 182x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,248 350x66 | isi #FFFFFF | radius 16",
+    "kotak \"Button / Kosong\" @292,256 68x24 | isi #E8E7C4 | radius 12",
+    "teks \"JDW-003\" @34,259 57x15 | Inter Semi Bold 12px #1C2B1D",
+    "teks \"Kosong\" @310,263 33x11 | Inter Semi Bold 9px #374521",
+    "teks \"Mulai 3 Jan · selesai 4 Jan\" @34,285 124x12 | Inter Regular 10px #6B7565",
+    "kotak \"Button / + Tambah jadwal\" @20,328 350x46 | isi #374521 | radius 23",
+    "teks \"+ Tambah jadwal\" @142,343 107x16 | Inter Semi Bold 13px #FFFFFF",
+    "aset \"Ilustrasi\" @0,664 390x180"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    }
+   ]
+  },
+  {
+   "nomor": 38,
+   "nama": "38. Audit Log",
+   "modul": "Laporan dan Admin",
+   "frame_figma": "11:884",
+   "rute": "/laporan/audit",
+   "tujuan": "Audit log",
+   "prompt": "Buat \"38. Audit Log\" (/laporan/audit): Audit log. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "kotak \"Button / ‹\" @20,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"Audit Log\" @72,44 81x21 | Inter Bold 17px #374521",
+    "teks \"‹\" @36,52 8x24 | Inter Semi Bold 20px #374521",
+    "teks \"Siapa, kapan, aksi, alasan\" @72,70 121x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,100 350x66 | isi #FFFFFF | radius 16",
+    "teks \"Setujui DRF-003 · versi 2\" @34,111 145x15 | Inter Semi Bold 12px #1C2B1D",
+    "teks \"Pengurus 1 · 26 Des 10.12 · harga sesuai\" @34,137 188x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,174 350x66 | isi #FFFFFF | radius 16",
+    "teks \"Tolak DRF-004\" @34,185 88x15 | Inter Semi Bold 12px #1C2B1D",
+    "teks \"Pengurus 1 · 25 Des 14.03 · harga rendah\" @34,211 194x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,248 350x66 | isi #FFFFFF | radius 16",
+    "teks \"Ubah DRF-003\" @34,259 87x15 | Inter Semi Bold 12px #1C2B1D",
+    "teks \"Admin 1 · 24 Des 09.40 · koreksi berat\" @34,285 180x12 | Inter Regular 10px #6B7565",
+    "aset \"Ilustrasi\" @0,664 390x180"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    }
+   ]
+  },
+  {
+   "nomor": 39,
+   "nama": "39. Laporan",
+   "modul": "Laporan dan Admin",
+   "frame_figma": "11:944",
+   "rute": "/laporan",
+   "tujuan": "Ekspor laporan",
+   "prompt": "Buat \"39. Laporan\" (/laporan): Ekspor laporan. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "kotak \"Button / ‹\" @20,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"Laporan\" @72,44 68x21 | Inter Bold 17px #374521",
+    "teks \"‹\" @36,52 8x24 | Inter Semi Bold 20px #374521",
+    "teks \"Ekspor data\" @72,70 57x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,100 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Periode\" @34,106 37x12 | Inter Regular 10px #6B7565",
+    "teks \"1–27 Des 2026\" @34,125 85x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,158 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Jenis laporan\" @34,164 63x12 | Inter Regular 10px #6B7565",
+    "teks \"Penjualan dan sewa\" @34,183 114x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Button / Unduh PDF\" @20,222 350x46 | isi #374521 | radius 23",
+    "teks \"Unduh PDF\" @160,237 71x16 | Inter Semi Bold 13px #FFFFFF",
+    "kotak \"Button / Unduh CSV\" @20,274 350x46 | isi #E8E7C4 | radius 23",
+    "teks \"Unduh CSV\" @159,289 73x16 | Inter Semi Bold 13px #374521",
+    "teks \"Lihat Audit Log ›\" @20,400 103x16 | Inter Semi Bold 13px #374521",
+    "aset \"Ilustrasi\" @0,664 390x180"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Lihat Audit Log ›"
+     ],
+     "tujuan": "38. Audit Log",
+     "rute": "/laporan/audit",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 40,
+   "nama": "40. Akun dan Hak Akses",
+   "modul": "Akses dan Akun",
+   "frame_figma": "11:1005",
+   "rute": "/admin/akun",
+   "tujuan": "Daftar akun dan peran",
+   "prompt": "Buat \"40. Akun dan Hak Akses\" (/admin/akun): Daftar akun dan peran. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "kotak \"Button / ‹\" @20,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"Akun dan Hak Akses\" @72,44 172x21 | Inter Bold 17px #374521",
+    "teks \"‹\" @36,52 8x24 | Inter Semi Bold 20px #374521",
+    "teks \"Khusus Admin\" @72,70 68x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,100 350x66 | isi #FFFFFF | radius 16",
+    "kotak \"Button / Pengurus\" @292,108 68x24 | isi #E8E7C4 | radius 12",
+    "teks \"Pengurus 1\" @34,111 65x15 | Inter Semi Bold 12px #1C2B1D",
+    "teks \"Pengurus\" @305,115 42x11 | Inter Semi Bold 9px #374521",
+    "teks \"username: pengurus.contoh\" @34,137 133x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,174 350x66 | isi #FFFFFF | radius 16",
+    "kotak \"Button / Admin\" @292,182 68x24 | isi #E8E7C4 | radius 12",
+    "teks \"Admin 1\" @34,185 46x15 | Inter Semi Bold 12px #1C2B1D",
+    "teks \"Admin\" @312,189 28x11 | Inter Semi Bold 9px #374521",
+    "teks \"username: admin.contoh\" @34,211 117x12 | Inter Regular 10px #6B7565",
+    "kotak \"Button / + Tambah akun\" @20,254 350x46 | isi #374521 | radius 23",
+    "teks \"+ Tambah akun\" @147,269 97x16 | Inter Semi Bold 13px #FFFFFF",
+    "aset \"Ilustrasi\" @0,664 390x180"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "+ Tambah akun"
+     ],
+     "tujuan": "49. Persetujuan Akun",
+     "rute": "/admin/persetujuan-akun",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 41,
+   "nama": "41. Master Data dan Fee",
+   "modul": "Laporan dan Admin",
+   "frame_figma": "11:1068",
+   "rute": "/admin/master",
+   "tujuan": "Master data dan fee",
+   "prompt": "Buat \"41. Master Data dan Fee\" (/admin/master): Master data dan fee. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "kotak \"Button / ‹\" @20,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"Master Data dan Fee\" @72,44 170x21 | Inter Bold 17px #374521",
+    "teks \"‹\" @36,52 8x24 | Inter Semi Bold 20px #374521",
+    "teks \"Khusus Admin\" @72,70 68x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,100 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Fee koperasi\" @34,106 60x12 | Inter Regular 10px #6B7565",
+    "teks \"Rp800/kg (contoh)\" @34,125 109x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,158 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Margin minimum\" @34,164 78x12 | Inter Regular 10px #6B7565",
+    "teks \"10%\" @34,183 24x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,216 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Standar mutu\" @34,222 64x12 | Inter Regular 10px #6B7565",
+    "teks \"A, B, C\" @34,241 39x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,274 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Daftar komoditas\" @34,280 82x12 | Inter Regular 10px #6B7565",
+    "teks \"Cabai, padi, bawang, tomat\" @34,299 157x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Button / Simpan aturan\" @20,338 350x46 | isi #374521 | radius 23",
+    "teks \"Simpan aturan\" @150,353 91x16 | Inter Semi Bold 13px #FFFFFF",
+    "aset \"Ilustrasi\" @0,664 390x180"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    }
+   ]
+  },
+  {
+   "nomor": 42,
+   "nama": "42. Akun Saya",
+   "modul": "Akses dan Akun",
+   "frame_figma": "11:1133",
+   "rute": "/akun",
+   "tujuan": "Data diri, ubah sandi, keluar",
+   "prompt": "Buat \"42. Akun Saya\" (/akun): Data diri, ubah sandi, keluar. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "kotak \"Button / ‹\" @20,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"Akun Saya\" @72,44 88x21 | Inter Bold 17px #374521",
+    "teks \"‹\" @36,52 8x24 | Inter Semi Bold 20px #374521",
+    "teks \"Data diri pengguna\" @72,70 90x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,100 350x52 | isi #FFFFFF | radius 14",
+    "teks \"ID pengguna\" @34,106 60x12 | Inter Regular 10px #6B7565",
+    "teks \"USR-001\" @34,125 52x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,158 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Nama\" @34,164 28x12 | Inter Regular 10px #6B7565",
+    "teks \"Pengurus 1\" @34,183 64x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,216 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Username\" @34,222 49x12 | Inter Regular 10px #6B7565",
+    "teks \"pengurus.contoh\" @34,241 98x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,274 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Peran\" @34,280 28x12 | Inter Regular 10px #6B7565",
+    "teks \"Pengurus\" @34,299 55x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Rectangle\" @20,332 350x52 | isi #FFFFFF | radius 14",
+    "teks \"Kata sandi\" @34,338 50x12 | Inter Regular 10px #6B7565",
+    "teks \"••••••••\" @34,357 51x15 | Inter Medium 12px #1C2B1D",
+    "kotak \"Button / Ubah kata sandi\" @20,396 350x46 | isi #374521 | radius 23",
+    "teks \"Ubah kata sandi\" @145,411 101x16 | Inter Semi Bold 13px #FFFFFF",
+    "kotak \"Button / Keluar\" @20,448 350x46 | isi #E8E7C4 | radius 23",
+    "teks \"Keluar\" @175,463 40x16 | Inter Semi Bold 13px #374521",
+    "aset \"Ilustrasi\" @0,664 390x180"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Keluar"
+     ],
+     "tujuan": "1. Login",
+     "rute": "/login",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 46,
+   "nama": "46. Alert",
+   "modul": "Notifikasi dan Dialog",
+   "frame_figma": "40:100",
+   "rute": "komponen: Alert",
+   "tujuan": "Pesan tetap di halaman",
+   "prompt": "Buat \"46. Alert\" (komponen: Alert): Pesan tetap di halaman. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "teks \"Alert\" @20,50 44x22 | Inter Bold 18px #374521",
+    "teks \"Pesan penting yang tetap tampil di halaman.\" @20,82 230x13 | Inter Regular 11px #6B7565",
+    "kotak \"Alert / info\" @20,116 350x66 | isi #E8F0FD | radius 8 | garis #1D5FC4",
+    "teks \"×\" @346,128 11x19 | Inter Regular 16px #1D5FC4",
+    "teks \"Draf dihitung ulang\" @68,130 120x16 | Inter Semi Bold 13px #1D5FC4",
+    "kotak \"Rectangle\" @34,138 22x22 | isi #1D5FC4 | radius 11",
+    "teks \"i\" @42,142 3x13 | Inter Bold 11px #FFFFFF",
+    "teks \"Tersimpan sebagai versi 2.\" @68,152 139x13 | Inter Regular 11px #141414",
+    "kotak \"Alert / positif\" @20,198 350x66 | isi #E7F6EC | radius 8 | garis #16794A",
+    "teks \"×\" @346,210 11x19 | Inter Regular 16px #16794A",
+    "teks \"Berhasil\" @68,212 51x16 | Inter Semi Bold 13px #16794A",
+    "kotak \"Rectangle\" @34,220 22x22 | isi #16794A | radius 11",
+    "teks \"✓\" @42,224 10x13 | Inter Bold 11px #FFFFFF",
+    "teks \"Data petani tersimpan.\" @68,234 118x13 | Inter Regular 11px #141414",
+    "kotak \"Alert / peringatan\" @20,280 350x66 | isi #FFF1E2 | radius 8 | garis #B45309",
+    "teks \"×\" @346,292 11x19 | Inter Regular 16px #B45309",
+    "teks \"Harga sudah basi\" @68,294 109x16 | Inter Semi Bold 13px #B45309",
+    "kotak \"Rectangle\" @34,302 22x22 | isi #B45309 | radius 11",
+    "teks \"!\" @42,306 4x13 | Inter Bold 11px #FFFFFF",
+    "teks \"Periksa sebelum dipakai.\" @68,316 129x13 | Inter Regular 11px #141414",
+    "kotak \"Alert / error\" @20,362 350x66 | isi #FDECEC | radius 8 | garis #D83333",
+    "teks \"×\" @346,374 11x19 | Inter Regular 16px #D83333",
+    "teks \"Gagal menyimpan\" @68,376 113x16 | Inter Semi Bold 13px #D83333",
+    "kotak \"Rectangle\" @34,384 22x22 | isi #D83333 | radius 11",
+    "teks \"✕\" @42,388 10x13 | Inter Bold 11px #FFFFFF",
+    "teks \"Periksa koneksi, lalu coba lagi.\" @68,398 158x13 | Inter Regular 11px #141414"
+   ],
+   "interaksi": []
+  },
+  {
+   "nomor": 47,
+   "nama": "47. Daftar Akun",
+   "modul": "Akses dan Akun",
+   "frame_figma": "42:2",
+   "rute": "/daftar",
+   "tujuan": "Pendaftaran akun baru",
+   "prompt": "Buat \"47. Daftar Akun\" (/daftar): Pendaftaran akun baru. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "teks \"Daftar Akun\" @20,46 118x24 | Inter Bold 20px #374521",
+    "teks \"Akun baru aktif setelah disetujui Admin koperasi.\" @20,76 350x13 | Inter Regular 11px #6B7565",
+    "teks \"Nama lengkap\" @20,116 76x13 | Inter Medium 11px #141414",
+    "kotak \"Rectangle\" @20,134 350x40 | isi #FFFFFF | radius 8 | garis #C9D1BC",
+    "teks \"Nama sesuai identitas\" @32,146 125x15 | Inter Regular 12px #6B7565",
+    "teks \"Username\" @20,188 54x13 | Inter Medium 11px #141414",
+    "kotak \"Rectangle\" @20,206 350x40 | isi #FFFFFF | radius 8 | garis #C9D1BC",
+    "teks \"Contoh: budi.pengurus\" @32,218 130x15 | Inter Regular 12px #6B7565",
+    "teks \"Nomor HP\" @20,260 54x13 | Inter Medium 11px #141414",
+    "kotak \"Rectangle\" @20,278 350x40 | isi #FFFFFF | radius 8 | garis #C9D1BC",
+    "teks \"08xx-xxxx-xxxx\" @32,290 90x15 | Inter Regular 12px #6B7565",
+    "teks \"Kata sandi\" @20,332 56x13 | Inter Medium 11px #141414",
+    "kotak \"Rectangle\" @20,350 350x40 | isi #FFFFFF | radius 8 | garis #C9D1BC",
+    "teks \"Minimal 8 karakter\" @32,362 105x15 | Inter Regular 12px #6B7565",
+    "teks \"Ulangi kata sandi\" @20,404 91x13 | Inter Medium 11px #141414",
+    "kotak \"Rectangle\" @20,422 350x40 | isi #FFFFFF | radius 8 | garis #C9D1BC",
+    "teks \"Ketik ulang kata sandi\" @32,434 124x15 | Inter Regular 12px #6B7565",
+    "kotak \"Button / Daftar\" @20,492 350x44 | isi #374521 | radius 8",
+    "teks \"Daftar\" @175,506 40x16 | Inter Semi Bold 13px #FFFFFF",
+    "teks \"Sudah punya akun? Masuk\" @20,548 155x15 | Inter Semi Bold 12px #374521",
+    "aset \"Ilustrasi\" @0,664 390x180"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Daftar"
+     ],
+     "tujuan": "48. Menunggu Persetujuan",
+     "rute": "/daftar/menunggu",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Sudah punya akun? Masuk"
+     ],
+     "tujuan": "1. Login",
+     "rute": "/login",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 48,
+   "nama": "48. Menunggu Persetujuan",
+   "modul": "Akses dan Akun",
+   "frame_figma": "42:160",
+   "rute": "/daftar/menunggu",
+   "tujuan": "Menunggu persetujuan admin",
+   "prompt": "Buat \"48. Menunggu Persetujuan\" (/daftar/menunggu): Menunggu persetujuan admin. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "teks \"Menunggu Persetujuan\" @20,46 229x24 | Inter Bold 20px #374521",
+    "teks \"Pendaftaran Anda sudah terkirim.\" @20,76 350x13 | Inter Regular 11px #6B7565",
+    "teks \"Admin akan memeriksa data dan menentukan peran Anda. Anda baru bisa masuk setelah akun disetujui.\" @20,140 350x32 | Inter Regular 13px #141414",
+    "kotak \"Button / Kembali ke halaman ma\" @20,240 350x44 | isi #374521 | radius 8",
+    "teks \"Kembali ke halaman masuk\" @110,254 170x16 | Inter Semi Bold 13px #FFFFFF",
+    "aset \"Ilustrasi\" @0,664 390x180"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Kembali ke halaman ma"
+     ],
+     "tujuan": "1. Login",
+     "rute": "/login",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 49,
+   "nama": "49. Persetujuan Akun",
+   "modul": "Akses dan Akun",
+   "frame_figma": "42:303",
+   "rute": "/admin/persetujuan-akun",
+   "tujuan": "Admin menyetujui atau menolak akun",
+   "prompt": "Buat \"49. Persetujuan Akun\" (/admin/persetujuan-akun): Admin menyetujui atau menolak akun. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "teks \"Persetujuan Akun\" @20,46 175x24 | Inter Bold 20px #374521",
+    "teks \"Khusus Admin\" @20,76 350x13 | Inter Regular 11px #6B7565",
+    "teks \"Nama\" @20,116 31x13 | Inter Medium 11px #141414",
+    "kotak \"Rectangle\" @20,134 350x40 | isi #FFFFFF | radius 8 | garis #C9D1BC",
+    "teks \"Pendaftar contoh\" @32,146 99x15 | Inter Regular 12px #6B7565",
+    "teks \"Username\" @20,188 54x13 | Inter Medium 11px #141414",
+    "kotak \"Rectangle\" @20,206 350x40 | isi #FFFFFF | radius 8 | garis #C9D1BC",
+    "teks \"pendaftar.contoh\" @32,218 98x15 | Inter Regular 12px #6B7565",
+    "teks \"Nomor HP\" @20,260 54x13 | Inter Medium 11px #141414",
+    "kotak \"Rectangle\" @20,278 350x40 | isi #FFFFFF | radius 8 | garis #C9D1BC",
+    "teks \"08xx-xxxx-xxxx\" @32,290 90x15 | Inter Regular 12px #6B7565",
+    "teks \"Peran (ditentukan Admin)\" @20,332 135x13 | Inter Medium 11px #141414",
+    "kotak \"Rectangle\" @20,350 350x40 | isi #FFFFFF | radius 8 | garis #C9D1BC",
+    "teks \"Pengurus\" @32,362 54x15 | Inter Regular 12px #6B7565",
+    "kotak \"Button / Setujui akun\" @20,420 350x44 | isi #374521 | radius 8",
+    "teks \"Setujui akun\" @156,434 78x16 | Inter Semi Bold 13px #FFFFFF",
+    "kotak \"Button / Tolak\" @20,476 350x44 | isi #FFFFFF | radius 8 | garis #D83333",
+    "teks \"Tolak\" @178,490 34x16 | Inter Semi Bold 13px #D83333",
+    "aset \"Ilustrasi\" @0,664 390x180"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Setujui akun",
+      "Tolak"
+     ],
+     "tujuan": "40. Akun dan Hak Akses",
+     "rute": "/admin/akun",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 50,
+   "nama": "50. Dashboard Ringkasan",
+   "modul": "Beranda dan Menu",
+   "frame_figma": "51:34",
+   "rute": "/ringkasan",
+   "tujuan": "Dashboard ringkasan",
+   "prompt": "Buat \"50. Dashboard Ringkasan\" (/ringkasan): Dashboard ringkasan. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "kotak \"Rectangle\" @330,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"3\" @359,47 7x12 | Inter Bold 10px #FFFFFF",
+    "teks \"Dashboard Ringkasan\" @20,52 203x23 | Inter Bold 19px #374521",
+    "teks \"Data contoh · 27 Des 2026\" @20,80 139x13 | Inter Regular 11px #6B7565",
+    "kotak \"Rectangle\" @20,104 170x80 | isi #FFF1E2 | radius 12",
+    "kotak \"Rectangle\" @200,104 170x80 | isi #E8E7C4 | radius 12",
+    "teks \"2\" @34,114 17x31 | Inter Bold 26px #374521",
+    "teks \"4\" @214,114 18x31 | Inter Bold 26px #374521",
+    "teks \"Draf menunggu\" @34,156 81x13 | Inter Regular 11px #141414",
+    "teks \"Petani aktif\" @214,156 59x13 | Inter Regular 11px #141414",
+    "kotak \"Rectangle\" @20,194 170x80 | isi #F4F2D3 | radius 12",
+    "kotak \"Rectangle\" @200,194 170x80 | isi #FDECEC | radius 12",
+    "teks \"3\" @34,204 18x31 | Inter Bold 26px #374521",
+    "teks \"1\" @214,204 13x31 | Inter Bold 26px #374521",
+    "teks \"Jadwal alat\" @34,246 59x13 | Inter Regular 11px #141414",
+    "teks \"Harga basi\" @214,246 56x13 | Inter Regular 11px #141414",
+    "kotak \"Rectangle\" @20,292 350x176 | isi #FFFFFF | radius 12",
+    "teks \"Harga cabai 7 hari (Rp/kg)\" @36,304 151x15 | Inter Semi Bold 12px #141414",
+    "kotak \"Rectangle\" @312,340 26x100 | isi #374521 | radius 6",
+    "kotak \"Rectangle\" @222,358 26x82 | isi #AAA35D | radius 6",
+    "kotak \"Rectangle\" @267,362 26x78 | isi #AAA35D | radius 6",
+    "kotak \"Rectangle\" @177,366 26x74 | isi #AAA35D | radius 6",
+    "kotak \"Rectangle\" @87,378 26x62 | isi #AAA35D | radius 6",
+    "kotak \"Rectangle\" @132,382 26x58 | isi #AAA35D | radius 6",
+    "kotak \"Rectangle\" @42,390 26x50 | isi #AAA35D | radius 6",
+    "teks \"21\" @44,448 11x12 | Inter Regular 10px #6B7565",
+    "teks \"22\" @89,448 13x12 | Inter Regular 10px #6B7565",
+    "teks \"23\" @134,448 13x12 | Inter Regular 10px #6B7565",
+    "teks \"24\" @179,448 13x12 | Inter Regular 10px #6B7565",
+    "teks \"25\" @224,448 13x12 | Inter Regular 10px #6B7565",
+    "teks \"26\" @269,448 13x12 | Inter Regular 10px #6B7565",
+    "teks \"27\" @314,448 12x12 | Inter Regular 10px #6B7565",
+    "teks \"Pemberitahuan\" @20,484 111x18 | Inter Semi Bold 15px #141414",
+    "kotak \"Rectangle\" @20,512 350x48 | isi #E8F0FD | radius 8",
+    "teks \"Draf penawaran cabai menunggu persetujuan\" @56,528 243x13 | Inter Semi Bold 11px #1D5FC4",
+    "kotak \"Rectangle\" @20,568 350x48 | isi #FFF1E2 | radius 8",
+    "teks \"Harga bawang merah perlu diperbarui\" @56,584 201x13 | Inter Semi Bold 11px #B45309",
+    "kotak \"Rectangle\" @20,624 350x48 | isi #E7F6EC | radius 8",
+    "teks \"Jadwal traktor 30 Des tersedia\" @56,640 164x13 | Inter Semi Bold 11px #16794A",
+    "kotak \"Rectangle\" @20,692 350x92 | isi #FFFFFF | radius 12",
+    "teks \"ALAT · CONTOH\" @108,704 79x12 | Inter Semi Bold 10px #B45309",
+    "kotak \"Rectangle\" @32,706 64x64 | isi #E8E7C4 | radius 12",
+    "teks \"Tips merawat traktor sebelum musim tanam\" @108,720 250x30 | Inter Semi Bold 12px #141414",
+    "teks \"Sumber contoh · kemarin\" @108,760 118x12 | Inter Regular 10px #6B7565"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "seluruh kartu atau area terkait"
+     ],
+     "tujuan": "2. Beranda",
+     "rute": "/",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "seluruh kartu atau area terkait"
+     ],
+     "tujuan": "51. Berita Pertanian",
+     "rute": "/berita",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 51,
+   "nama": "51. Berita Pertanian",
+   "modul": "Beranda dan Menu",
+   "frame_figma": "51:95",
+   "rute": "/berita",
+   "tujuan": "Berita pertanian dengan filter",
+   "prompt": "Buat \"51. Berita Pertanian\" (/berita): Berita pertanian dengan filter. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "GET /api/berita (ada di backend).",
+   "elemen": [
+    "kotak \"Button / ‹\" @340,46 34x34 | isi #E8E7C4 | radius 17",
+    "teks \"‹\" @352,51 8x24 | Inter Semi Bold 20px #374521",
+    "teks \"Berita Pertanian\" @20,52 150x23 | Inter Bold 19px #374521",
+    "kotak \"Rectangle\" @20,92 72x32 | isi #374521 | radius 16",
+    "kotak \"Rectangle\" @100,92 72x32 | isi #FFFFFF | radius 16",
+    "kotak \"Rectangle\" @180,92 72x32 | isi #FFFFFF | radius 16",
+    "kotak \"Rectangle\" @260,92 72x32 | isi #FFFFFF | radius 16",
+    "teks \"Semua\" @36,100 37x13 | Inter Semi Bold 11px #FFFFFF",
+    "teks \"Harga\" @116,100 32x13 | Inter Semi Bold 11px #374521",
+    "teks \"Cuaca\" @196,100 34x13 | Inter Semi Bold 11px #374521",
+    "teks \"Alat\" @276,100 22x13 | Inter Semi Bold 11px #374521",
+    "kotak \"Rectangle\" @20,138 350x92 | isi #FFFFFF | radius 12",
+    "teks \"HARGA · CONTOH\" @108,150 88x12 | Inter Semi Bold 10px #B45309",
+    "kotak \"Rectangle\" @32,152 64x64 | isi #E8E7C4 | radius 12",
+    "teks \"Harga cabai di tingkat produsen naik pekan ini\" @108,166 250x30 | Inter Semi Bold 12px #141414",
+    "teks \"Sumber contoh · tanggal terbit\" @108,206 145x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,240 350x92 | isi #FFFFFF | radius 12",
+    "teks \"CUACA · CONTOH\" @108,252 89x12 | Inter Semi Bold 10px #B45309",
+    "kotak \"Rectangle\" @32,254 64x64 | isi #E8E7C4 | radius 12",
+    "teks \"Hujan diperkirakan turun, atur jemur gabah\" @108,268 250x15 | Inter Semi Bold 12px #141414",
+    "teks \"Sumber contoh · tanggal terbit\" @108,308 145x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,342 350x92 | isi #FFFFFF | radius 12",
+    "teks \"HARGA · CONTOH\" @108,354 88x12 | Inter Semi Bold 10px #B45309",
+    "kotak \"Rectangle\" @32,356 64x64 | isi #E8E7C4 | radius 12",
+    "teks \"Panen raya bawang merah mulai masuk pasar\" @108,370 250x30 | Inter Semi Bold 12px #141414",
+    "teks \"Sumber contoh · tanggal terbit\" @108,410 145x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,444 350x92 | isi #FFFFFF | radius 12",
+    "teks \"ALAT · CONTOH\" @108,456 79x12 | Inter Semi Bold 10px #B45309",
+    "kotak \"Rectangle\" @32,458 64x64 | isi #E8E7C4 | radius 12",
+    "teks \"Tips merawat traktor sebelum musim tanam\" @108,472 250x30 | Inter Semi Bold 12px #141414",
+    "teks \"Sumber contoh · tanggal terbit\" @108,512 145x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,546 350x92 | isi #FFFFFF | radius 12",
+    "teks \"PENYAKIT · CONTOH\" @108,558 102x12 | Inter Semi Bold 10px #B45309",
+    "kotak \"Rectangle\" @32,560 64x64 | isi #E8E7C4 | radius 12",
+    "teks \"Waspadai busuk buah tomat saat lembap\" @108,574 250x15 | Inter Semi Bold 12px #141414",
+    "teks \"Sumber contoh · tanggal terbit\" @108,614 145x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @20,648 350x92 | isi #FFFFFF | radius 12",
+    "teks \"PROGRAM · CONTOH\" @108,660 103x12 | Inter Semi Bold 10px #B45309",
+    "kotak \"Rectangle\" @32,662 64x64 | isi #E8E7C4 | radius 12",
+    "teks \"Pendataan bantuan benih jagung dibuka\" @108,676 250x15 | Inter Semi Bold 12px #141414",
+    "teks \"Sumber contoh · tanggal terbit\" @108,716 145x12 | Inter Regular 10px #6B7565"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    }
+   ]
+  },
+  {
+   "nomor": 52,
+   "nama": "52. Splash",
+   "modul": "Akses dan Akun",
+   "frame_figma": "73:47",
+   "rute": "/splash",
+   "tujuan": "Logo saat aplikasi dibuka, 1,5 detik lalu ke login",
+   "prompt": "Buat \"52. Splash\" (/splash): Logo saat aplikasi dibuka, 1,5 detik lalu ke login. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "aset \"logo TANZORA\" @17,282 355x155",
+    "teks \"Tani Zona Rakyat Nusantara\" @118,434 188x17 | Inter Medium 14px #374521"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "otomatis setelah 1,5 detik",
+     "elemen": [
+      "52. Splash"
+     ],
+     "tujuan": "1. Login",
+     "rute": "/login",
+     "animasi": "dissolve ease-out 300 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 54,
+   "nama": "54. Daftar Invoice",
+   "modul": "Invoice",
+   "frame_figma": "77:33",
+   "rute": "/invoice",
+   "tujuan": "Daftar invoice",
+   "prompt": "Buat \"54. Daftar Invoice\" (/invoice): Daftar invoice. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "kotak \"Button / ‹\" @20,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"Invoice\" @72,54 64x22 | Inter Bold 18px #374521",
+    "teks \"‹\" @38,57 5x16 | Inter Semi Bold 13px #374521",
+    "kotak \"Kartu / INV-J-001 · PT Pangan \" @20,108 350x96 | isi #FFFFFF | radius 16",
+    "teks \"INV-J-001 · PT Pangan Contoh\" @36,122 193x16 | Inter Semi Bold 13px #141414",
+    "teks \"Rp4.920.000 · jatuh tempo 3 Jan 2027\" @36,144 200x13 | Inter Regular 11px #6B7565",
+    "kotak \"Rectangle\" @36,168 100x24 | isi #FFF1E2 | radius 12",
+    "teks \"Belum lunas\" @48,173 65x13 | Inter Semi Bold 11px #B45309",
+    "kotak \"Kartu / INV-S-001 · Bu Sari\" @20,216 350x96 | isi #FFFFFF | radius 16",
+    "teks \"INV-S-001 · Bu Sari\" @36,230 121x16 | Inter Semi Bold 13px #141414",
+    "teks \"Rp950.000 · sisa Rp665.000\" @36,252 148x13 | Inter Regular 11px #6B7565",
+    "kotak \"Rectangle\" @36,276 100x24 | isi #E8F0FD | radius 12",
+    "teks \"Uang muka\" @48,281 60x13 | Inter Semi Bold 11px #1D5FC4",
+    "kotak \"Kartu / Nota\" @20,324 350x96 | isi #FFFFFF | radius 16",
+    "teks \"NT-001 · Pak Budi\" @36,338 112x16 | Inter Semi Bold 13px #141414",
+    "teks \"Diterima petani Rp4.464.000\" @36,360 150x13 | Inter Regular 11px #6B7565",
+    "kotak \"Rectangle\" @36,384 100x24 | isi #E8F0FD | radius 12",
+    "teks \"Menunggu\" @48,389 58x13 | Inter Semi Bold 11px #1D5FC4"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "INV-J-001 · PT Pangan "
+     ],
+     "tujuan": "55. Invoice Penjualan",
+     "rute": "/invoice/:id/jual",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "INV-S-001 · Bu Sari"
+     ],
+     "tujuan": "56. Invoice Sewa Alat",
+     "rute": "/invoice/:id/sewa",
+     "animasi": "dissolve ease-out 200 ms"
+    },
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "Nota"
+     ],
+     "tujuan": "57. Nota Petani",
+     "rute": "/invoice/:id/nota",
+     "animasi": "dissolve ease-out 200 ms"
+    }
+   ]
+  },
+  {
+   "nomor": 55,
+   "nama": "55. Invoice Penjualan",
+   "modul": "Invoice",
+   "frame_figma": "77:38",
+   "rute": "/invoice/:id/jual",
+   "tujuan": "Invoice penjualan",
+   "prompt": "Buat \"55. Invoice Penjualan\" (/invoice/:id/jual): Invoice penjualan. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "kotak \"Button / ‹\" @20,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"Invoice Penjualan\" @72,54 155x22 | Inter Bold 18px #374521",
+    "teks \"‹\" @38,57 5x16 | Inter Semi Bold 13px #374521",
+    "kotak \"Rectangle\" @20,100 350x592 | isi #FFFFFF | radius 16",
+    "aset \"logo TANZORA\" @31,102 117x63",
+    "teks \"INV-J-001\" @292,118 62x15 | Inter Bold 12px #374521",
+    "teks \"27 Des 2026\" @293,136 61x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @36,166 318x1 | isi #E3E5D5",
+    "teks \"Kepada\" @36,178 36x12 | Inter Regular 10px #6B7565",
+    "teks \"PT Pangan Contoh\" @36,194 108x15 | Inter Semi Bold 12px #141414",
+    "teks \"Cabai merah mutu A\" @36,236 116x15 | Inter Regular 12px #141414",
+    "teks \"120 kg × Rp41.000\" @36,262 106x15 | Inter Regular 12px #141414",
+    "teks \"Rp4.920.000\" @281,262 73x15 | Inter Regular 12px #141414",
+    "kotak \"Rectangle\" @36,290 318x1 | isi #E3E5D5",
+    "kotak \"Rectangle\" @28,298 334x34 | isi #E8E7C4 | radius 8",
+    "teks \"Jatuh tempo (7 hari)\" @36,348 106x13 | Inter Regular 11px #6B7565",
+    "teks \"3 Jan 2027\" @295,348 59x13 | Inter Regular 11px #6B7565",
+    "kotak \"Rectangle\" @36,640 110x28 | isi #FFF1E2 | radius 14",
+    "teks \"Belum lunas\" @50,647 65x13 | Inter Semi Bold 11px #B45309",
+    "teks \"Data contoh\" @296,648 58x12 | Inter Regular 10px #6B7565",
+    "kotak \"Button / Unduh PDF\" @20,708 350x44 | isi #374521 | radius 22",
+    "teks \"Unduh PDF\" @160,721 71x16 | Inter Semi Bold 13px #FFFFFF",
+    "kotak \"Button / Bagikan\" @20,764 350x44 | isi #E8E7C4 | radius 22",
+    "teks \"Bagikan\" @170,777 51x16 | Inter Semi Bold 13px #374521"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    }
+   ]
+  },
+  {
+   "nomor": 56,
+   "nama": "56. Invoice Sewa Alat",
+   "modul": "Invoice",
+   "frame_figma": "77:43",
+   "rute": "/invoice/:id/sewa",
+   "tujuan": "Invoice sewa alat",
+   "prompt": "Buat \"56. Invoice Sewa Alat\" (/invoice/:id/sewa): Invoice sewa alat. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "kotak \"Button / ‹\" @20,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"Invoice Sewa\" @72,54 116x22 | Inter Bold 18px #374521",
+    "teks \"‹\" @38,57 5x16 | Inter Semi Bold 13px #374521",
+    "kotak \"Rectangle\" @20,100 350x592 | isi #FFFFFF | radius 16",
+    "teks \"INV-S-001\" @291,118 63x15 | Inter Bold 12px #374521",
+    "teks \"27 Des 2026\" @293,136 61x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @36,166 318x1 | isi #E3E5D5",
+    "teks \"Kepada\" @36,178 36x12 | Inter Regular 10px #6B7565",
+    "teks \"Bu Sari · Blok B · 1,2 ha\" @36,194 130x15 | Inter Semi Bold 12px #141414",
+    "teks \"Traktor, 1 hari (30 Des)\" @36,236 130x15 | Inter Regular 12px #141414",
+    "teks \"Rp600.000\" @291,236 63x15 | Inter Regular 12px #141414",
+    "teks \"Operator\" @36,262 51x15 | Inter Regular 12px #141414",
+    "teks \"Rp150.000\" @293,262 61x15 | Inter Regular 12px #141414",
+    "teks \"BBM\" @36,288 27x15 | Inter Regular 12px #141414",
+    "teks \"Rp120.000\" @293,288 61x15 | Inter Regular 12px #141414",
+    "teks \"Antar-jemput\" @36,314 75x15 | Inter Regular 12px #141414",
+    "teks \"Rp80.000\" @298,314 56x15 | Inter Regular 12px #141414",
+    "kotak \"Rectangle\" @36,342 318x1 | isi #E3E5D5",
+    "kotak \"Rectangle\" @28,350 334x34 | isi #E8E7C4 | radius 8",
+    "teks \"Total tagihan\" @36,358 83x16 | Inter Bold 13px #374521",
+    "teks \"Rp950.000\" @281,358 73x16 | Inter Bold 13px #374521",
+    "teks \"Uang muka dibayar\" @36,400 101x13 | Inter Regular 11px #6B7565",
+    "teks \"− Rp285.000\" @286,400 68x13 | Inter Regular 11px #6B7565",
+    "teks \"Sisa pembayaran\" @36,426 93x13 | Inter Bold 11px #141414",
+    "teks \"Rp665.000\" @292,426 62x13 | Inter Bold 11px #141414",
+    "teks \"Penyedia\" @36,452 48x13 | Inter Regular 11px #6B7565",
+    "teks \"Penyedia 1\" @298,452 56x13 | Inter Regular 11px #6B7565",
+    "kotak \"Rectangle\" @36,640 110x28 | isi #E8F0FD | radius 14",
+    "teks \"Uang muka\" @50,647 60x13 | Inter Semi Bold 11px #1D5FC4",
+    "teks \"Data contoh\" @296,648 58x12 | Inter Regular 10px #6B7565",
+    "kotak \"Button / Unduh PDF\" @20,708 350x44 | isi #374521 | radius 22",
+    "teks \"Unduh PDF\" @160,721 71x16 | Inter Semi Bold 13px #FFFFFF",
+    "kotak \"Button / Bagikan\" @20,764 350x44 | isi #E8E7C4 | radius 22",
+    "teks \"Bagikan\" @170,777 51x16 | Inter Semi Bold 13px #374521"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    }
+   ]
+  },
+  {
+   "nomor": 57,
+   "nama": "57. Nota Petani",
+   "modul": "Invoice",
+   "frame_figma": "77:141",
+   "rute": "/invoice/:id/nota",
+   "tujuan": "Nota petani",
+   "prompt": "Buat \"57. Nota Petani\" (/invoice/:id/nota): Nota petani. Lebar acuan 390 px, latar #F9F9F1. Ikuti daftar elemen untuk urutan, ukuran, warna, dan teks. Pakai flex/grid, jangan posisi absolut kecuali ilustrasi, tombol melayang, dan navigasi bawah. Hubungkan semua interaksi yang terdaftar.",
+   "data_api": "Data contoh (belum ada endpoint).",
+   "elemen": [
+    "kotak \"Button / ‹\" @20,44 40x40 | isi #FFFFFF | radius 20",
+    "teks \"Nota Petani\" @72,54 102x22 | Inter Bold 18px #374521",
+    "teks \"‹\" @38,57 5x16 | Inter Semi Bold 13px #374521",
+    "kotak \"Rectangle\" @20,100 350x592 | isi #FFFFFF | radius 16",
+    "aset \"logo TANZORA\" @30,102 117x63",
+    "teks \"NT-001\" @309,118 45x15 | Inter Bold 12px #374521",
+    "teks \"27 Des 2026\" @293,136 61x12 | Inter Regular 10px #6B7565",
+    "kotak \"Rectangle\" @36,166 318x1 | isi #E3E5D5",
+    "teks \"Kepada\" @36,178 36x12 | Inter Regular 10px #6B7565",
+    "teks \"Pak Budi · PTN-001\" @36,194 112x15 | Inter Semi Bold 12px #141414",
+    "teks \"Cabai merah mutu A\" @36,236 116x15 | Inter Regular 12px #141414",
+    "teks \"120 kg × Rp41.000\" @36,262 106x15 | Inter Regular 12px #141414",
+    "teks \"Rp4.920.000\" @281,262 73x15 | Inter Regular 12px #141414",
+    "kotak \"Rectangle\" @36,290 318x1 | isi #E3E5D5",
+    "kotak \"Rectangle\" @28,298 334x34 | isi #E8E7C4 | radius 8",
+    "teks \"Hasil penjualan\" @36,306 98x16 | Inter Bold 13px #374521",
+    "teks \"Rp4.920.000\" @269,306 85x16 | Inter Bold 13px #374521",
+    "teks \"Dibayar setelah pembeli melunasi\" @36,348 174x13 | Inter Regular 11px #6B7565",
+    "teks \"Potongan\" @36,374 52x13 | Inter Semi Bold 11px #141414",
+    "teks \"Angkut\" @36,400 37x13 | Inter Regular 11px #6B7565",
+    "teks \"− Rp150.000\" @288,400 66x13 | Inter Regular 11px #6B7565",
+    "teks \"Sortir dan kemas\" @36,426 89x13 | Inter Regular 11px #6B7565",
+    "teks \"− Rp90.000\" @293,426 61x13 | Inter Regular 11px #6B7565",
+    "teks \"Susut\" @36,452 30x13 | Inter Regular 11px #6B7565",
+    "teks \"− Rp120.000\" @288,452 66x13 | Inter Regular 11px #6B7565",
+    "teks \"Fee koperasi\" @36,478 66x13 | Inter Regular 11px #6B7565",
+    "teks \"− Rp96.000\" @293,478 61x13 | Inter Regular 11px #6B7565",
+    "teks \"Diterima petani\" @36,504 83x13 | Inter Bold 11px #141414",
+    "teks \"Rp4.464.000\" @281,504 73x13 | Inter Bold 11px #141414",
+    "kotak \"Rectangle\" @36,640 110x28 | isi #FFF1E2 | radius 14",
+    "teks \"Menunggu\" @50,647 58x13 | Inter Semi Bold 11px #B45309",
+    "teks \"Data contoh\" @296,648 58x12 | Inter Regular 10px #6B7565",
+    "kotak \"Button / Unduh PDF\" @20,708 350x44 | isi #374521 | radius 22",
+    "teks \"Unduh PDF\" @160,721 71x16 | Inter Semi Bold 13px #FFFFFF",
+    "kotak \"Button / Bagikan\" @20,764 350x44 | isi #E8E7C4 | radius 22",
+    "teks \"Bagikan\" @170,777 51x16 | Inter Semi Bold 13px #374521"
+   ],
+   "interaksi": [
+    {
+     "pemicu": "klik",
+     "elemen": [
+      "‹"
+     ],
+     "tujuan": "KEMBALI",
+     "rute": "riwayat sebelumnya",
+     "animasi": "tanpa animasi"
+    }
+   ]
+  }
+ ],
+ "pemicu_kondisi": {
+  "catatan": "Layar ini tidak punya tautan masuk di prototipe Figma; tampilkan lewat logika aplikasi. Ini aturan usulan.",
+  "12": "respons server 5xx",
+  "13": "perangkat offline atau fetch gagal karena jaringan",
+  "14": "rute tidak dikenal",
+  "15": "pengurus membuka menu khusus admin",
+  "16": "sesi kedaluwarsa atau respons 401",
+  "17": "hasil pencarian petani nol",
+  "18": "gagal mengambil harga terbaru",
+  "20": "username atau kata sandi salah",
+  "21": "input form tidak valid",
+  "22": "selama data dimuat",
+  "24": "setelah aksi singkat, misalnya simpan atau salin",
+  "46": "pesan penting yang tetap di halaman",
+  "52": "saat aplikasi pertama dibuka"
+ }
+}

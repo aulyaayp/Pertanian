@@ -1,153 +1,264 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import BackButton from "../components/BackButton.jsx";
-import { CheckCircleIcon, UsersIcon, XCircleIcon } from "../components/Icons.jsx";
 import { fetchPendingUsers, submitUserApproval } from "../services/api.js";
 
-function formatRegistrationDate(value) {
-  if (!value) return "Tanggal daftar tidak tersedia";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Tanggal daftar tidak tersedia";
-  return new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric" }).format(date);
-}
+const inputClass = "h-10 w-full rounded-lg border border-[#C9D1BC] bg-white px-3 text-xs text-[#141414] focus:border-[#647747] focus:outline-none";
 
-export default function AdminUsersPage({ onBack }) {
+export default function AdminUsersPage({ routeKey, coopRules = {}, marketPrices = [], onSaveRules, onNavigate, onBack }) {
+  const [statusFilter, setStatusFilter] = useState(routeKey === "/admin/persetujuan-akun" ? "PENDING" : "");
   const [users, setUsers] = useState([]);
   const [roles, setRoles] = useState({});
-  const [loading, setLoading] = useState(true);
-  const [savingId, setSavingId] = useState(null);
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const [loadedFilter, setLoadedFilter] = useState(null);
+  const [isLoadingUsers, setIsLoadingUsers] = useState(false);
+  const [decidingId, setDecidingId] = useState(null);
+  const [usersError, setUsersError] = useState("");
+  const [masterForm, setMasterForm] = useState(() => ({
+    coopFeeIdrPerKg: String(coopRules.coopFeeIdrPerKg || 800),
+    targetMarginPct: String(coopRules.minimumMarginPct ?? 10),
+    qualityStandards: (coopRules.masterQualityStandards || ["A", "B", "C"]).map((grade) => grade.replace(/^Grade /, "")).join(", "),
+    commodities: (coopRules.commodities || ["Cabai", "padi", "bawang", "tomat"]).join(", "),
+  }));
+  const isApproval = routeKey === "/admin/persetujuan-akun";
+  const isUsersPage = routeKey === "/admin/akun" || isApproval;
+
+  const loadUsers = useCallback(async () => {
+    setIsLoadingUsers(true);
+    setUsersError("");
+    try {
+      const records = await fetchPendingUsers(statusFilter);
+      setUsers(records);
+      setRoles((current) => Object.fromEntries(records.map((user) => [user.id, current[user.id] || "PENGURUS"])));
+    } catch (error) {
+      setUsersError(error?.message || "Gagal memuat daftar akun. Silakan coba kembali.");
+    } finally {
+      setIsLoadingUsers(false);
+    }
+  }, [statusFilter]);
 
   useEffect(() => {
+    if (!isUsersPage) return undefined;
     let isMounted = true;
-    fetchPendingUsers("PENDING")
-      .then((items) => {
-        if (isMounted) setUsers(items);
+    fetchPendingUsers(statusFilter)
+      .then((records) => {
+        if (!isMounted) return;
+        setUsers(records);
+        setRoles((current) => Object.fromEntries(records.map((user) => [user.id, current[user.id] || "PENGURUS"])));
+        setUsersError("");
       })
-      .catch((fetchError) => {
-        if (isMounted) setError(fetchError?.message || "Gagal memuat daftar pendaftar.");
+      .catch((error) => {
+        if (isMounted) setUsersError(error?.message || "Gagal memuat daftar akun. Silakan coba kembali.");
       })
       .finally(() => {
-        if (isMounted) setLoading(false);
+        if (isMounted) setLoadedFilter(statusFilter);
       });
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [isUsersPage, statusFilter]);
+
+  const isLoadingUsersPage = isLoadingUsers || (isUsersPage && loadedFilter !== statusFilter);
 
   const decide = async (user, status) => {
-    const role = roles[user.id] || "PENGURUS";
-    setSavingId(String(user.id));
-    setError("");
-    setMessage("");
+    if (decidingId != null) return;
+    setDecidingId(user.id);
+    setUsersError("");
     try {
-      await submitUserApproval({ id: user.id, status, role });
-      setUsers((current) => current.filter((item) => String(item.id) !== String(user.id)));
-      setMessage(status === "APPROVED" ? `Akun ${user.username} disetujui sebagai ${role}.` : `Pendaftaran ${user.username} ditolak.`);
-    } catch (actionError) {
-      setError(actionError?.message || "Persetujuan akun gagal disimpan.");
+      await submitUserApproval({ id: user.id, status, role: status === "APPROVED" ? roles[user.id] || "PENGURUS" : "UNASSIGNED" });
+      await loadUsers();
+    } catch (error) {
+      setUsersError(error?.message || "Gagal memperbarui status akun.");
     } finally {
-      setSavingId(null);
+      setDecidingId(null);
     }
   };
+
+  const statusOptions = [
+    { value: "", label: "Semua" },
+    { value: "PENDING", label: "Menunggu" },
+    { value: "APPROVED", label: "Disetujui" },
+    { value: "REJECTED", label: "Ditolak" },
+  ];
+  const statusLabel = (status) => ({ PENDING: "Menunggu", APPROVED: "Disetujui", REJECTED: "Ditolak" })[String(status || "").toUpperCase()] || status || "-";
+  const statusFilters = (
+    <div className="flex flex-wrap gap-2" role="group" aria-label="Filter status akun">
+      {statusOptions.map((option) => (
+        <button
+          key={option.value || "ALL"}
+          type="button"
+          aria-pressed={statusFilter === option.value}
+          onClick={() => setStatusFilter(option.value)}
+          className={`min-h-9 rounded-full px-3 text-[11px] font-semibold ${statusFilter === option.value ? "bg-[#374521] text-white" : "border border-[#C9D1BC] bg-white text-[#374521]"}`}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+
+  const renderUsersState = () => {
+    if (isLoadingUsersPage)
+      return (
+        <p role="status" className="rounded-2xl bg-white p-5 text-center text-xs text-[#6B7565]">
+          Memuat daftar akun...
+        </p>
+      );
+    if (usersError) {
+      return (
+        <div className="space-y-3 rounded-2xl border border-[#F2CACA] bg-white p-4 text-center">
+          <p role="alert" className="text-xs text-[#D83333]">
+            {usersError}
+          </p>
+          <button type="button" onClick={loadUsers} className="min-h-10 rounded-full bg-[#374521] px-4 text-xs font-semibold text-white">
+            Coba lagi
+          </button>
+        </div>
+      );
+    }
+    if (users.length === 0) {
+      return (
+        <div className="rounded-2xl border border-[#ECECD9] bg-white p-5 text-center">
+          <p className="text-sm font-bold text-[#374521]">{statusFilter === "PENDING" ? "Tidak ada pendaftar menunggu" : "Belum ada akun pada status ini"}</p>
+          <p className="mt-1 text-[11px] text-[#6B7565]">Daftar akun akan diperbarui dari server.</p>
+        </div>
+      );
+    }
+    return users.map((user) => {
+      const status = String(user.status || "").toUpperCase();
+      const isPending = status === "PENDING";
+      const name = user.nama_lengkap || user.namaLengkap || user.name || "-";
+      const email = user.email || "-";
+      const phone = user.no_hp || user.noHp || user.phone || "-";
+      return (
+        <article key={user.id} className="space-y-3 rounded-2xl border border-[#ECECD9] bg-white p-3.5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="truncate text-xs font-semibold text-[#1C2B1D]">{name}</h2>
+              <p className="mt-1 break-all text-[10px] text-[#6B7565]">Email: {email}</p>
+              <p className="mt-1 text-[10px] text-[#6B7565]">Nomor HP: {phone}</p>
+            </div>
+            <span className={`shrink-0 rounded-xl px-3 py-1.5 text-[9px] font-semibold ${status === "APPROVED" ? "bg-[#E2F4EA] text-[#16794A]" : status === "REJECTED" ? "bg-[#FDECEC] text-[#D83333]" : "bg-[#F4F2D3] text-[#374521]"}`}>
+              {statusLabel(status)}
+            </span>
+          </div>
+          {!isApproval && <p className="text-[10px] text-[#6B7565]">Peran: {String(user.role || "").toUpperCase() === "ADMIN" ? "Admin" : String(user.role || "").toUpperCase() === "PENGURUS" ? "Pengurus" : "Belum ditentukan"}</p>}
+          {isApproval && isPending && (
+            <>
+              <label className="block text-[11px] font-medium text-[#141414]">
+                Peran (ditentukan Admin)
+                <select value={roles[user.id] || "PENGURUS"} onChange={(event) => setRoles((current) => ({ ...current, [user.id]: event.target.value }))} className={`${inputClass} mt-1.5`}>
+                  <option value="PENGURUS">Pengurus</option>
+                  <option value="ADMIN">Admin</option>
+                </select>
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" disabled={decidingId != null} onClick={() => decide(user, "APPROVED")} className="min-h-11 rounded-lg bg-[#374521] text-[12px] font-semibold text-white disabled:opacity-60">
+                  {decidingId === user.id ? "Memproses..." : "Setujui akun"}
+                </button>
+                <button type="button" disabled={decidingId != null} onClick={() => decide(user, "REJECTED")} className="min-h-11 rounded-lg border border-[#D83333] bg-white text-[12px] font-semibold text-[#D83333] disabled:opacity-60">
+                  Tolak
+                </button>
+              </div>
+            </>
+          )}
+        </article>
+      );
+    });
+  };
+
+  if (isApproval) {
+    return (
+      <div className="space-y-5">
+        <header className="flex items-center gap-3">
+          <BackButton onClick={onBack} label="Kembali ke halaman sebelumnya" />
+          <div>
+            <h1 className="text-[20px] font-bold tracking-tight text-[#374521]">Persetujuan Akun</h1>
+            <p className="text-[11px] text-[#6B7565]">Khusus Admin</p>
+          </div>
+        </header>
+        {statusFilters}
+        <div className="space-y-3">{renderUsersState()}</div>
+        <button type="button" onClick={() => onNavigate("/admin/akun", { replace: true })} className="min-h-11 w-full rounded-full border border-[#C9D1BC] bg-white text-xs font-semibold text-[#374521]">
+          Kembali ke Akun dan Hak Akses
+        </button>
+      </div>
+    );
+  }
+
+  if (routeKey === "/admin/master") {
+    const masterFields = [
+      { key: "coopFeeIdrPerKg", label: "Fee koperasi (Rp/kg)", type: "number" },
+      { key: "targetMarginPct", label: "Margin minimum (%)", type: "number" },
+      { key: "qualityStandards", label: "Standar mutu (pisahkan dengan koma)", type: "text" },
+      { key: "commodities", label: "Daftar komoditas (pisahkan dengan koma)", type: "text" },
+    ];
+    return (
+      <div className="space-y-4">
+        <header className="flex items-center gap-3 pt-0.5">
+          <BackButton onClick={onBack} label="Kembali ke halaman sebelumnya" />
+          <div className="min-w-0">
+            <h1 className="text-[17px] font-bold text-[#374521]">Master Data dan Fee</h1>
+            <p className="text-[10px] text-[#6B7565]">Khusus Admin</p>
+          </div>
+        </header>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSaveRules?.({
+              coopFeeIdrPerKg: Number(masterForm.coopFeeIdrPerKg),
+              minimumMarginPct: Number(masterForm.targetMarginPct),
+              targetMarginPct: Number(masterForm.targetMarginPct),
+              minQualityStandards: masterForm.qualityStandards
+                .split(",")
+                .map((item) => item.trim())
+                .filter(Boolean),
+              masterQualityStandards: masterForm.qualityStandards
+                .split(",")
+                .map((item) => item.trim())
+                .filter(Boolean),
+              commodities: masterForm.commodities
+                .split(",")
+                .map((item) => item.trim())
+                .filter(Boolean),
+            });
+          }}
+          className="space-y-2.5"
+        >
+          {masterFields.map((field) => (
+            <label key={field.key} className="block rounded-[14px] bg-white px-3.5 py-2.5 text-[10px] text-[#6B6E5C]">
+              {field.label}
+              <input
+                required
+                type={field.type}
+                min={field.type === "number" ? "0" : undefined}
+                value={masterForm[field.key]}
+                onChange={(event) => setMasterForm((current) => ({ ...current, [field.key]: event.target.value }))}
+                className="mt-1.5 h-7 w-full bg-transparent text-xs font-medium text-[#1C2B1D] outline-none"
+              />
+            </label>
+          ))}
+          <p className="px-1 text-[10px] text-[#6B7565]">Komoditas terdaftar: {marketPrices.length} harga referensi</p>
+          <button type="submit" className="min-h-11 w-full rounded-full bg-[#374521] py-3 text-[13px] font-semibold text-white">
+            Simpan aturan
+          </button>
+        </form>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
       <header className="flex items-center gap-3 pt-0.5">
-        {onBack && <BackButton onClick={onBack} label="Kembali ke menu sebelumnya" />}
+        <BackButton onClick={onBack} label="Kembali ke halaman sebelumnya" />
         <div className="min-w-0">
-          <h1 className="text-[22px] font-bold tracking-tight text-[#374521]">Persetujuan Akun</h1>
-          <p className="text-[11px] text-[#6B6E5C]">Periksa pendaftar dan tentukan peran sebelum akun diaktifkan.</p>
+          <h1 className="text-[17px] font-bold tracking-tight text-[#374521]">Akun dan Hak Akses</h1>
+          <p className="text-[10px] text-[#6B7565]">Khusus Admin</p>
         </div>
       </header>
-
-      <div className="rounded-2xl bg-[#E8E7C4] p-3.5 flex items-center justify-between">
-        <div>
-          <p className="text-2xl font-bold text-[#374521] tabular-nums">{users.length}</p>
-          <p className="text-[10px] font-semibold text-[#526044]">Akun menunggu persetujuan</p>
-        </div>
-        <span className="w-10 h-10 rounded-full bg-white/80 text-[#374521] flex items-center justify-center">
-          <UsersIcon />
-        </span>
-      </div>
-
-      {loading && (
-        <div role="status" className="rounded-2xl border border-[#ECECD9] bg-white p-3.5 text-xs text-[#6B6E5C]">
-          Memuat daftar pendaftar...
-        </div>
-      )}
-      {!loading && error && (
-        <div role="alert" className="rounded-2xl border border-[#F1C7C7] bg-[#FDE8E8] p-3.5 text-xs text-[#9F2525]">
-          {error}
-        </div>
-      )}
-      {message && (
-        <div role="status" className="rounded-2xl border border-[#B8DDC6] bg-[#E2F4EA] p-3.5 text-xs text-[#16794A]">
-          {message}
-        </div>
-      )}
-
-      {!loading && !error && users.length === 0 && (
-        <div className="rounded-2xl border border-[#ECECD9] bg-white p-6 text-center">
-          <span className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-[#E2F4EA] text-[#16794A]">
-            <CheckCircleIcon />
-          </span>
-          <p className="text-sm font-bold text-[#374521]">Tidak ada pendaftar tertunda</p>
-          <p className="mt-1 text-[11px] text-[#6B6E5C]">Pendaftar baru akan muncul di halaman ini.</p>
-        </div>
-      )}
-
-      {!loading && users.length > 0 && (
-        <div className="space-y-3">
-          {users.map((user) => {
-            const saving = savingId === String(user.id);
-            return (
-              <article key={user.id} className="rounded-2xl border border-[#ECECD9] bg-white p-3.5 shadow-[0_2px_8px_rgba(55,69,33,0.04)] space-y-3">
-                <div>
-                  <h2 className="text-sm font-bold text-[#141414]">{user.nama_lengkap || user.name || "Nama belum tersedia"}</h2>
-                  <p className="mt-0.5 text-[11px] text-[#374521]">{user.email || user.username || "Username tidak tersedia"}</p>
-                  {user.no_hp && <p className="mt-0.5 text-[10px] text-[#6B6E5C]">{user.no_hp}</p>}
-                  <p className="mt-1 text-[10px] text-[#6B6E5C]">Terdaftar {formatRegistrationDate(user.created_at || user.createdAt)}</p>
-                </div>
-
-                <label className="block text-[10px] font-semibold text-[#6B6E5C]">
-                  Pilih peran
-                  <select
-                    value={roles[user.id] || "PENGURUS"}
-                    onChange={(event) => setRoles((current) => ({ ...current, [user.id]: event.target.value }))}
-                    disabled={saving}
-                    className="mt-1.5 w-full rounded-xl border border-[#C9D1BF] bg-[#F9F9F1] px-3 py-2.5 text-xs font-semibold text-[#374521] focus:border-[#647747] focus:outline-none"
-                  >
-                    <option value="PENGURUS">Pengurus</option>
-                    <option value="ADMIN">Admin</option>
-                  </select>
-                </label>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => decide(user, "APPROVED")}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#374521] px-3 py-2.5 text-xs font-semibold text-white transition hover:bg-[#2B3719] disabled:opacity-50"
-                  >
-                    <CheckCircleIcon className="h-4 w-4" />
-                    {saving ? "Menyimpan..." : "Setujui"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => decide(user, "REJECTED")}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[#F1C7C7] bg-white px-3 py-2.5 text-xs font-semibold text-[#B42323] transition hover:bg-[#FDE8E8] disabled:opacity-50"
-                  >
-                    <XCircleIcon className="h-4 w-4" />
-                    Tolak
-                  </button>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      )}
+      {statusFilters}
+      <div className="space-y-2.5">{renderUsersState()}</div>
+      <button type="button" onClick={() => onNavigate("/admin/persetujuan-akun")} className="min-h-11.5 w-full rounded-full bg-[#374521] text-[13px] font-semibold text-white">
+        + Tambah akun
+      </button>
     </div>
   );
 }
