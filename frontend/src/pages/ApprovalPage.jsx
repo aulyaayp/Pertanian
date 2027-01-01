@@ -53,7 +53,7 @@ function mapHistoryItem(item) {
       totalCostsIdr: operationalCost,
       farmerProfitIdr: grossRevenue - operationalCost,
     },
-    lockedPlan: status === "approved" ? { planCode: String(item.id), lockedAt: item.date, messageSent: false } : null,
+    lockedPlan: status === "approved" ? { planCode: String(item.id), lockedAt: item.date, messageSent: Boolean(item.messageSent) } : null,
     summaryForFarmer: item.reasoning || "Rekomendasi harga berdasarkan data panen.",
     messageDraft: item.reasoning || "Rekomendasi harga panen tersedia untuk ditinjau.",
   };
@@ -71,7 +71,7 @@ const STATUS_FILTERS = [
  * mengikuti `06 · Draf dan Persetujuan.png` dan `11 · Panduan Desain.png`.
  * Seluruh props, state filter, dan handler dipertahankan.
  */
-export default function ApprovalPage({ equipmentCatalog, onMarkSent, onCopyText, isBusy = false, onBack }) {
+export default function ApprovalPage({ equipmentCatalog, onCopyText, isBusy = false, onBack }) {
   const [historyRows, setHistoryRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -119,6 +119,11 @@ export default function ApprovalPage({ equipmentCatalog, onMarkSent, onCopyText,
   const handleReject = (id) => saveDecision(id, "REJECTED");
   const handleRequeue = (id) => saveDecision(id, "PENDING");
   const handleRevise = (id, updatedInputs) => saveDecision(id, "PENDING", Number(updatedInputs.referencePricePerKg) || undefined);
+  const handleMarkSent = async (id) => {
+    const exists = historyRows.some((row) => String(row.id) === String(id));
+    if (!exists) throw new Error("Rencana tidak ditemukan di riwayat pricing.");
+    setHistoryRows((rows) => rows.map((row) => (String(row.id) === String(id) ? { ...row, messageSent: true } : row)));
+  };
 
   const counts = useMemo(() => {
     const out = { all: drafts.length, pending_approval: 0, approved: 0, rejected: 0 };
@@ -299,7 +304,7 @@ export default function ApprovalPage({ equipmentCatalog, onMarkSent, onCopyText,
           onReject={handleReject}
           onRevise={handleRevise}
           onRequeue={handleRequeue}
-          onMarkSent={onMarkSent}
+          onMarkSent={handleMarkSent}
           onCopyText={onCopyText}
           isBusy={isBusy || savingId !== null}
         />

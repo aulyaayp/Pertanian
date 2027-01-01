@@ -6,10 +6,25 @@ import DashboardPage from "./pages/DashboardPage.jsx";
 import FarmersPage from "./pages/FarmersPage.jsx";
 import TracksPage from "./pages/TracksPage.jsx";
 import ApprovalPage from "./pages/ApprovalPage.jsx";
+import AdminUsersPage from "./pages/AdminUsersPage.jsx";
 import AuditLogPage from "./pages/AuditLogPage.jsx";
 import { AccountPage, DirectoriesPage, InvoicesPage, MoreMenuPage, NewsPage, PricesPage, ReportsPage } from "./pages/ReferencePages.jsx";
 import { CheckCircleIcon, XCircleIcon } from "./components/Icons.jsx";
-import { createDraftTrackA, createDraftTrackB, createFarmer, decideDraft, fetchAppBootstrap, getSnapshot, loginUser, markMessageSent, refreshMarketData, reviseDraft, saveManualMarketPrice } from "./services/api.js";
+import {
+  createDraftTrackA,
+  createDraftTrackB,
+  createFarmer,
+  decideDraft,
+  fetchAppBootstrap,
+  getSnapshot,
+  loginUser,
+  markMessageSent,
+  refreshMarketData,
+  reviseDraft,
+  saveFarmerLandBlock,
+  saveManualMarketPrice,
+  updateFarmer,
+} from "./services/api.js";
 
 export default function App() {
   const [data, setData] = useState(null);
@@ -19,6 +34,7 @@ export default function App() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   const [activeTab, setActiveTab] = useState("dashboard");
+  const [hideBottomNav, setHideBottomNav] = useState(false);
   const [navigationHistory, setNavigationHistory] = useState(["dashboard"]);
   const [trackPreset, setTrackPreset] = useState({ track: "A", farmerId: null, nonce: 0 });
   const [directorySection, setDirectorySection] = useState("buyers");
@@ -58,6 +74,7 @@ export default function App() {
 
   const handleNavigate = useCallback(
     (tab, options = {}) => {
+      setHideBottomNav(false);
       if (tab !== activeTab) setNavigationHistory((history) => [...history, activeTab]);
       if (tab === "tracks" && (options.track || options.farmerId)) {
         setTrackPreset((prev) => ({
@@ -81,10 +98,10 @@ export default function App() {
   }, [navigationHistory]);
 
   const handleLogin = useCallback(
-    async ({ email, password, role }) => {
+    async ({ email, password }) => {
       setIsLoggingIn(true);
       try {
-        const res = await loginUser({ email, password, role });
+        const res = await loginUser({ email, password });
         setSource(res.source);
         setCurrentUser(res.data.user);
         setActiveTab("dashboard");
@@ -135,6 +152,42 @@ export default function App() {
       } catch (error) {
         showToast(error?.message || "Gagal menambah petani.", "danger");
         return null;
+      } finally {
+        setIsBusy(false);
+      }
+    },
+    [currentUser, syncSnapshot, showToast],
+  );
+
+  const handleUpdateFarmer = useCallback(
+    async (farmerId, updates) => {
+      setIsBusy(true);
+      try {
+        const res = await updateFarmer(farmerId, updates, currentUser);
+        syncSnapshot(res);
+        showToast("Data petani berhasil diperbarui.");
+        return true;
+      } catch (error) {
+        showToast(error?.message || "Gagal memperbarui data petani.", "danger");
+        return false;
+      } finally {
+        setIsBusy(false);
+      }
+    },
+    [currentUser, syncSnapshot, showToast],
+  );
+
+  const handleSaveLandBlock = useCallback(
+    async (farmerId, block) => {
+      setIsBusy(true);
+      try {
+        const res = await saveFarmerLandBlock(farmerId, block, currentUser);
+        syncSnapshot(res);
+        showToast("Blok lahan berhasil disimpan.");
+        return true;
+      } catch (error) {
+        showToast(error?.message || "Gagal menyimpan blok lahan.", "danger");
+        return false;
       } finally {
         setIsBusy(false);
       }
@@ -299,11 +352,11 @@ export default function App() {
   }
 
   if (!currentUser) {
-    return <LoginPage demoUsers={data.demoUsers} onLogin={handleLogin} isSubmitting={isLoggingIn} />;
+    return <LoginPage onLogin={handleLogin} isSubmitting={isLoggingIn} />;
   }
 
   return (
-    <MobileFrame bottomNav={<BottomNav activeTab={activeTab} onChangeTab={handleNavigate} />}>
+    <MobileFrame bottomNav={hideBottomNav ? null : <BottomNav activeTab={activeTab} onChangeTab={handleNavigate} />} flushBottom={hideBottomNav}>
       {/* Toast notifikasi */}
       {toast && (
         <div
@@ -334,7 +387,17 @@ export default function App() {
         />
       )}
 
-      {activeTab === "farmers" && <FarmersPage farmers={data.farmers} onCreateFarmer={handleCreateFarmer} onStartTrack={(track, farmerId) => handleNavigate("tracks", { track, farmerId })} isSaving={isBusy} />}
+      {activeTab === "farmers" && (
+        <FarmersPage
+          farmers={data.farmers}
+          onCreateFarmer={handleCreateFarmer}
+          onUpdateFarmer={handleUpdateFarmer}
+          onSaveLandBlock={handleSaveLandBlock}
+          onSubpageChange={setHideBottomNav}
+          onStartTrack={(track, farmerId) => handleNavigate("tracks", { track, farmerId })}
+          isSaving={isBusy}
+        />
+      )}
 
       {activeTab === "tracks" && (
         <TracksPage
@@ -368,6 +431,8 @@ export default function App() {
           onBack={handleBack}
         />
       )}
+
+      {activeTab === "admin-users" && String(currentUser?.role || "").toUpperCase() === "ADMIN" && <AdminUsersPage onBack={handleBack} />}
 
       {activeTab === "audit" && <AuditLogPage auditLogs={data.auditLogs} onBack={handleBack} />}
 

@@ -91,11 +91,10 @@ async function requestPricingApi(endpoint, options = {}) {
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 
+  const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new Error(`HTTP ${response.status} pada ${endpoint}`);
+    throw new Error(payload?.message || `HTTP ${response.status} pada ${endpoint}`);
   }
-
-  const payload = await response.json();
   if (payload?.status !== "success") {
     throw new Error(payload?.message || `Respons tidak valid pada ${endpoint}`);
   }
@@ -120,6 +119,31 @@ export async function submitPricingDecision({ id, decision, revisedPricePerKg })
     body: { id, decision, revisedPricePerKg },
   });
   if (!data || data.id == null) throw new Error("Data keputusan pricing tidak valid");
+  return data;
+}
+
+export async function fetchPendingUsers(status = "PENDING") {
+  const query = status ? `?status=${encodeURIComponent(status)}` : "";
+  const data = await requestPricingApi(`/api/admin/users${query}`);
+  if (!Array.isArray(data)) throw new Error("Data pendaftar tidak valid");
+  return data;
+}
+
+export async function submitUserApproval({ id, status, role }) {
+  const data = await requestPricingApi("/api/admin/users/approve", {
+    method: "POST",
+    body: { id, status, role },
+  });
+  if (!data || data.id == null) throw new Error("Respons persetujuan akun tidak valid");
+  return data;
+}
+
+export async function registerUser({ namaLengkap, username, email, noHp, password }) {
+  const data = await requestPricingApi("/api/auth/register", {
+    method: "POST",
+    body: { namaLengkap, username, email, noHp, password },
+  });
+  if (!data || data.id == null) throw new Error("Respons pendaftaran akun tidak valid");
   return data;
 }
 
@@ -191,18 +215,33 @@ export function getSnapshot() {
   });
 }
 
-/** Login Pengurus / Admin */
-export async function loginUser({ email, password: _password, role }) {
-  const matched = state.demoUsers.find((u) => u.email === email) || state.demoUsers.find((u) => u.role === role) || state.demoUsers[0];
+/** Autentikasi akun Pengurus/Admin melalui database backend. */
+export async function loginUser({ email, password }) {
+  const normalizedEmail = String(email || "")
+    .trim()
+    .toLowerCase();
+  const account = await requestPricingApi("/api/auth/login", {
+    method: "POST",
+    // `username` keeps compatibility with the currently deployed backend;
+    // the updated backend also checks `email`.
+    body: { username: normalizedEmail, email: normalizedEmail, password },
+  });
 
-  return {
-    data: {
-      user: matched,
-      token: `demo-token-${matched.role}-${Date.now()}`,
-    },
-    source: "mock",
-    fallbackReason: null,
+  if (!account || account.id == null) throw new Error("Respons login tidak valid.");
+
+  const isAdmin = String(account.role || "")
+    .trim()
+    .toUpperCase()
+    .includes("ADMIN");
+  const user = {
+    id: account.id,
+    name: account.namaLengkap || account.nama_lengkap || account.username || normalizedEmail,
+    email: account.email || normalizedEmail,
+    role: isAdmin ? "admin" : "pengurus",
+    roleLabel: isAdmin ? "Admin Master Data" : "Pengurus Koperasi",
   };
+
+  return { data: { user }, source: "api", fallbackReason: null };
 }
 
 /** Muat seluruh data awal dashboard & sinkronkan kurs live bila tersedia. */
@@ -328,6 +367,71 @@ export async function createFarmer(payload, actor) {
       return newFarmer;
     },
     { method: "POST", body: payload },
+  );
+}
+
+/** Ubah identitas dan status keanggotaan petani pada penyimpanan demo lokal. */
+export async function updateFarmer(farmerId, updates, actor) {
+  return withFallback(
+    "/farmers",
+    () => {
+      const farmer = state.farmers.find((item) => item.id === farmerId);
+      if (!farmer) throw new Error("Data petani tidak ditemukan.");
+      Object.assign(farmer, {
+        name: String(updates.name || "").trim(),
+        phone: String(updates.phone || "").trim(),
+        region: String(updates.region || "").trim(),
+        membershipStatus: updates.membershipStatus,
+        dataConsent: Boolean(updates.dataConsent),
+      });
+      appendAuditLog({
+        actor: actor?.name || "Pengurus Koperasi",
+        role: actor?.role || "pengurus",
+        action: "ubah_data_petani",
+        decision: "updated",
+        farmerId: farmer.id,
+        farmerName: farmer.name,
+        reason: `Memperbarui data petani ${farmer.name}.`,
+      });
+      return getSnapshot();
+    },
+    { method: "PATCH", body: updates },
+  );
+}
+
+/** Simpan perubahan atau blok baru pada data petani demo lokal. */
+export async function saveFarmerLandBlock(farmerId, block, actor) {
+  return withFallback(
+    "/farmers",
+    () => {
+      const farmer = state.farmers.find((item) => item.id === farmerId);
+      if (!farmer) throw new Error("Data petani tidak ditemukan.");
+      const existing = farmer.landBlocks.find((item) => item.id === block.id);
+      const savedBlock = {
+        ...existing,
+        ...block,
+        id: existing?.id || `LHN-${farmer.id}-${farmer.landBlocks.length + 1}`,
+        areaHa: Number(block.areaHa),
+        label: String(block.label || "").trim(),
+        location: String(block.location || "").trim(),
+      };
+      if (existing) {
+        farmer.landBlocks = farmer.landBlocks.map((item) => (item.id === existing.id ? savedBlock : item));
+      } else {
+        farmer.landBlocks = [...farmer.landBlocks, savedBlock];
+      }
+      appendAuditLog({
+        actor: actor?.name || "Pengurus Koperasi",
+        role: actor?.role || "pengurus",
+        action: existing ? "ubah_blok_lahan" : "tambah_blok_lahan",
+        decision: "updated",
+        farmerId: farmer.id,
+        farmerName: farmer.name,
+        reason: `${existing ? "Memperbarui" : "Menambahkan"} blok ${savedBlock.label} (${savedBlock.areaHa} ha) untuk ${farmer.name}.`,
+      });
+      return { ...getSnapshot(), savedBlock };
+    },
+    { method: "PATCH", body: block },
   );
 }
 
@@ -772,6 +876,8 @@ export default {
   refreshMarketData,
   saveManualMarketPrice,
   createFarmer,
+  updateFarmer,
+  saveFarmerLandBlock,
   createDraftTrackA,
   createDraftTrackB,
   reviseDraft,
@@ -781,6 +887,9 @@ export default {
   fetchHistory,
   createPricingRecommendation,
   submitPricingDecision,
+  fetchPendingUsers,
+  submitUserApproval,
+  registerUser,
   fetchExchangeRate,
   recommendPricing,
   approvePricing,

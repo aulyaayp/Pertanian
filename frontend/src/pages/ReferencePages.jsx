@@ -3,6 +3,7 @@ import BackButton from "../components/BackButton.jsx";
 import CommodityBadge from "../components/CommodityBadge.jsx";
 import FarmerAvatar from "../components/FarmerAvatar.jsx";
 import StateFeedback from "../components/StateFeedback.jsx";
+import gradientFarmScene from "../assets/Ilustrasi-gradient.png";
 import { CheckCircleIcon, ChevronRightIcon, HistoryIcon, LockIcon, LogoutIcon, UsersIcon, WrenchIcon } from "../components/Icons.jsx";
 import { formatDateTimeWib, formatIdr, formatShortDate } from "../utils/formatters.js";
 import { fetchBeritaPertanian } from "../services/api.js";
@@ -39,15 +40,19 @@ function MenuItem({ title, subtitle, onClick, icon: Icon }) {
 
 export function MoreMenuPage({ user, onNavigate }) {
   return (
-    <div className="space-y-4">
+    <div className="min-h-[calc(100dvh-1rem)] flex flex-col">
       <PageHeading title="Menu Lainnya" subtitle="Akses data, laporan, dan pengaturan koperasi" />
-      <div className="space-y-2.5">
+      <div className="mt-4 space-y-2.5">
         <MenuItem title="Persetujuan" subtitle="Daftar draf dan rencana terkunci" icon={CheckCircleIcon} onClick={() => onNavigate("approval")} />
+        {String(user.role || "").toUpperCase() === "ADMIN" && <MenuItem title="Persetujuan Akun" subtitle="Tinjau pendaftar dan tentukan peran" icon={UsersIcon} onClick={() => onNavigate("admin-users")} />}
         <MenuItem title="Pembeli" subtitle="Daftar dan kebutuhan pembeli" icon={UsersIcon} onClick={() => onNavigate("directories", { section: "buyers" })} />
         <MenuItem title="Penyedia dan Alat" subtitle="Tarif dan katalog sewa" icon={WrenchIcon} onClick={() => onNavigate("directories", { section: "equipment" })} />
         <MenuItem title="Laporan dan Audit" subtitle="Aktivitas dan ringkasan koperasi" icon={HistoryIcon} onClick={() => onNavigate("reports")} />
         <MenuItem title="Invoice" subtitle="Tagihan penjualan dan sewa" icon={LockIcon} onClick={() => onNavigate("invoices")} />
         <MenuItem title="Akun Saya" subtitle={`${user.name} · ${user.roleLabel}`} icon={UsersIcon} onClick={() => onNavigate("account")} />
+      </div>
+      <div className="relative left-1/2 mt-auto -mb-11 min-h-45 w-screen max-w-md flex-1 shrink-0 -translate-x-1/2 overflow-hidden">
+        <img src={gradientFarmScene} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover object-center select-none pointer-events-none" />
       </div>
     </div>
   );
@@ -276,34 +281,58 @@ export function DirectoriesPage({ buyers, equipmentProviders, equipmentCatalog, 
 export function ReportsPage({ drafts, farmersCount, auditLogs, onNavigate, onBack }) {
   const approved = drafts.filter((draft) => draft.status === "approved").length;
   const pending = drafts.filter((draft) => draft.status === "pending_approval").length;
+  const [printDate, setPrintDate] = useState("");
+  const handlePrint = () => {
+    setPrintDate(new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeStyle: "short" }).format(new Date()));
+    requestAnimationFrame(() => window.print());
+  };
   return (
-    <div className="space-y-4">
-      <PageHeading title="Laporan" subtitle="Ringkasan aktivitas koperasi" onBack={onBack} />
+    <div className="report-print-scope space-y-4">
+      <div className="hidden print-only-header">
+        <p className="text-xs font-semibold uppercase tracking-wide">TANZORA - Koperasi Tani</p>
+        <h1 className="mt-1 text-2xl font-bold">Laporan</h1>
+        <p className="mt-1 text-xs">Ringkasan aktivitas koperasi · Dicetak {printDate}</p>
+        <hr className="my-4 border-[#D8D8D0]" />
+      </div>
+      <div className="flex items-start justify-between gap-3 print-hide">
+        <div className="min-w-0 flex-1">
+          <PageHeading title="Laporan" subtitle="Ringkasan aktivitas koperasi" onBack={onBack} />
+        </div>
+        <button type="button" onClick={handlePrint} className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#374521] px-3 py-2 text-[11px] font-semibold text-white transition hover:bg-[#2B3719]">
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M6 9V3h12v6" />
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+            <path d="M6 14h12v7H6z" />
+            <path d="M18 12h.01" />
+          </svg>
+          Cetak / PDF
+        </button>
+      </div>
       <div className="grid grid-cols-2 gap-2.5">
-        <div className="rounded-2xl bg-[#E8E7C4] p-4">
+        <div className="report-card rounded-2xl bg-[#E8E7C4] p-4">
           <p className="text-2xl font-bold text-[#374521]">{farmersCount}</p>
           <p className="text-[10px] text-[#6B6E5C]">Petani terdaftar</p>
         </div>
-        <div className="rounded-2xl bg-[#FCECE0] p-4">
+        <div className="report-card rounded-2xl bg-[#FCECE0] p-4">
           <p className="text-2xl font-bold text-[#374521]">{drafts.length}</p>
           <p className="text-[10px] text-[#6B6E5C]">Total draf</p>
         </div>
-        <div className="rounded-2xl bg-[#E2F4EA] p-4">
+        <div className="report-card rounded-2xl bg-[#E2F4EA] p-4">
           <p className="text-2xl font-bold text-[#16794A]">{approved}</p>
           <p className="text-[10px] text-[#6B6E5C]">Terkunci</p>
         </div>
-        <div className="rounded-2xl bg-[#FFF0DC] p-4">
+        <div className="report-card rounded-2xl bg-[#FFF0DC] p-4">
           <p className="text-2xl font-bold text-[#B45309]">{pending}</p>
           <p className="text-[10px] text-[#6B6E5C]">Menunggu</p>
         </div>
       </div>
-      <section className={`${cardClass} space-y-3`}>
+      <section className={`${cardClass} report-card space-y-3`}>
         <div className="flex items-center justify-between">
           <h2 className="text-xs font-bold text-[#374521]">Aktivitas terbaru</h2>
           <span className="text-[10px] text-[#6B6E5C]">{auditLogs.length} catatan</span>
         </div>
         {auditLogs.slice(0, 3).map((entry) => (
-          <div key={entry.id} className="border-t border-[#F0F0DF] pt-2">
+          <div key={entry.id} className="report-card border-t border-[#F0F0DF] pt-2">
             <p className="text-[11px] font-semibold text-[#141414]">{entry.reason}</p>
             <p className="text-[9px] text-[#6B6E5C] mt-1">
               {entry.actor} · {formatDateTimeWib(entry.timestamp)}

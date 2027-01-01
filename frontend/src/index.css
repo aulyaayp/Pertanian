@@ -1,1 +1,86 @@
 @import "tailwindcss";
+
+@page {
+  size: A4;
+  margin: 16mm;
+}
+
+@media print {
+  html,
+  body,
+  #root {
+    width: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #root,
+  #root > div,
+  #root > div > div,
+  #root > div > div > main {
+    position: static !important;
+    width: auto !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+  }
+
+  #root * {
+    overflow: visible !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  .report-print-scope,
+  .report-print-scope * {
+    visibility: visible !important;
+  }
+
+  .report-print-scope {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+    color: #111 !important;
+    font-size: 11pt !important;
+  }
+
+  .report-print-scope .print-hide,
+  .report-print-scope button {
+    display: none !important;
+  }
+
+  .report-print-scope .print-only-header {
+    display: block !important;
+    margin-bottom: 8mm !important;
+    color: #111 !important;
+  }
+
+  .report-print-scope .report-card {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    border-color: #d4d4d4 !important;
+  }
+
+  .report-print-scope {
+    -webkit-print-color-adjust: economy;
+    print-color-adjust: economy;
+  }
+}

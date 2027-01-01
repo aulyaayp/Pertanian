@@ -1,21 +1,24 @@
 import { useState } from "react";
 import FarmIllustration from "../components/FarmIllustration.jsx";
 import TanzoraLogo from "../components/TanzoraLogo.jsx";
+import { registerUser } from "../services/api.js";
 
 /**
  * Halaman Login Pengurus & Admin mengikuti `01 · Akses dan Akun.png`
  * dan `11 · Panduan Desain.png`.
  * Seluruh state, handler, dan props bisnis dipertahankan.
  */
-export default function LoginPage({ demoUsers, onLogin, isSubmitting = false }) {
+export default function LoginPage({ onLogin, isSubmitting = false }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [screen, setScreen] = useState("login");
   const [authError, setAuthError] = useState("");
   const [registerError, setRegisterError] = useState("");
+  const [isRegistering, setIsRegistering] = useState(false);
   const [registerForm, setRegisterForm] = useState({
     fullName: "",
     username: "",
+    email: "",
     phone: "",
     password: "",
     confirmPassword: "",
@@ -26,21 +29,39 @@ export default function LoginPage({ demoUsers, onLogin, isSubmitting = false }) 
     setAuthError("");
     try {
       const normalizedEmail = email.trim();
-      const matchedUser = demoUsers.find((user) => user.email.toLowerCase() === normalizedEmail.toLowerCase());
-      await onLogin({ email: normalizedEmail, password, role: matchedUser?.role });
+      await onLogin({ email: normalizedEmail, password });
     } catch (error) {
       setAuthError(error?.message || "Username atau kata sandi salah. Coba periksa kembali.");
     }
   };
 
-  const handleRegisterSubmit = (e) => {
+  const handleRegisterSubmit = async (e) => {
     e.preventDefault();
+    const normalizedEmail = registerForm.email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      setRegisterError("Format email belum valid.");
+      return;
+    }
     if (registerForm.password !== registerForm.confirmPassword) {
       setRegisterError("Kata sandi dan konfirmasi belum sama.");
       return;
     }
     setRegisterError("");
-    setScreen("pending");
+    setIsRegistering(true);
+    try {
+      await registerUser({
+        namaLengkap: registerForm.fullName.trim(),
+        username: registerForm.username.trim(),
+        email: normalizedEmail,
+        noHp: registerForm.phone.trim(),
+        password: registerForm.password,
+      });
+      setScreen("pending");
+    } catch (error) {
+      setRegisterError(error?.message || "Pendaftaran gagal. Silakan coba kembali.");
+    } finally {
+      setIsRegistering(false);
+    }
   };
 
   return (
@@ -63,15 +84,15 @@ export default function LoginPage({ demoUsers, onLogin, isSubmitting = false }) 
                 )}
                 <div className={`rounded-2xl border bg-white px-3.5 py-2.5 shadow-[0_4px_14px_rgba(55,69,33,0.07)] transition focus-within:border-[#AAA35D] ${authError ? "border-red-500" : "border-transparent"}`}>
                   <label htmlFor="login-email" className="block text-[10px] text-[#7D8573]">
-                    Email atau username
+                    Email
                   </label>
                   <input
                     id="login-email"
                     type="email"
-                    autoComplete="username"
+                    autoComplete="email"
                     required
                     value={email}
-                    placeholder="nama@koperasi.id"
+                    placeholder="nama@gmail.com"
                     onChange={(e) => {
                       setEmail(e.target.value);
                       setAuthError("");
@@ -129,6 +150,7 @@ export default function LoginPage({ demoUsers, onLogin, isSubmitting = false }) 
                 {[
                   { key: "fullName", label: "Nama lengkap", placeholder: "Nama sesuai identitas", type: "text", autoComplete: "name" },
                   { key: "username", label: "Username", placeholder: "Contoh: budi.pengurus", type: "text", autoComplete: "username" },
+                  { key: "email", label: "Email", placeholder: "nama@koperasi.id", type: "email", autoComplete: "email" },
                   { key: "phone", label: "Nomor HP", placeholder: "08xx-xxxx-xxxx", type: "tel", autoComplete: "tel" },
                   { key: "password", label: "Kata sandi", placeholder: "Minimal 8 karakter", type: "password", autoComplete: "new-password" },
                   { key: "confirmPassword", label: "Ulangi kata sandi", placeholder: "Ketik ulang kata sandi", type: "password", autoComplete: "new-password" },
@@ -160,8 +182,8 @@ export default function LoginPage({ demoUsers, onLogin, isSubmitting = false }) 
                   </p>
                 )}
 
-                <button type="submit" className="w-full rounded-lg bg-[#374521] hover:bg-[#2B3719] text-white py-3 text-sm font-semibold transition cursor-pointer mt-4">
-                  Daftar
+                <button type="submit" disabled={isRegistering} className="w-full rounded-lg bg-[#374521] hover:bg-[#2B3719] text-white py-3 text-sm font-semibold transition cursor-pointer mt-4 disabled:opacity-60">
+                  {isRegistering ? "Mengirim pendaftaran..." : "Daftar"}
                 </button>
               </form>
 

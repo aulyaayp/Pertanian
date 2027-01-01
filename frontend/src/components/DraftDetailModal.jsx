@@ -15,11 +15,15 @@ export default function DraftDetailModal({ draft, equipmentCatalog, onClose, onA
   const [rejectReason, setRejectReason] = useState("");
   const [editNote, setEditNote] = useState("");
   const [editForm, setEditForm] = useState(() => ({ ...draft.inputs }));
+  const [locallySentDraftId, setLocallySentDraftId] = useState(null);
+  const [isSending, setIsSending] = useState(false);
+  const [sendError, setSendError] = useState("");
 
   const statusMeta = DRAFT_STATUS_META[draft.status] || DRAFT_STATUS_META.pending_approval;
   const isPending = draft.status === "pending_approval";
   const isApproved = draft.status === "approved";
   const isRejected = draft.status === "rejected";
+  const isSent = Boolean(draft.lockedPlan?.messageSent) || locallySentDraftId === draft.id;
 
   const headerTitle = mode === "edit" ? "Ubah Draf" : mode === "reject" ? "Tolak Draf" : isApproved ? "Rencana Terkunci" : "Tinjau Draf";
 
@@ -27,6 +31,28 @@ export default function DraftDetailModal({ draft, equipmentCatalog, onClose, onA
     mode === "edit" ? "Sistem menghitung ulang" : mode === "reject" ? draft.id : `${draft.track === "A" ? "Penawaran" : "Sewa alat"} · versi ${draft.version} · ${(statusMeta.shortLabel || statusMeta.label).toLowerCase()}`;
 
   const itemName = draft.track === "A" ? draft.inputs?.commodity || draft.title : draft.title;
+  const farmerSummaryText =
+    draft.track === "A"
+      ? `${draft.farmerName || "Bapak/Ibu Petani"}, harga batas aman ${formatIdr(draft.safePricePerKg ?? draft.calculation.breakEvenPricePerKg)}/kg menjaga agar modal bersih sekitar ${formatIdr((Number(draft.inputs?.productionCostIdr || 0) + Number(draft.inputs?.transportCostIdr || 0) + Number(draft.inputs?.sortingCostIdr || 0) + Number(draft.inputs?.packagingCostIdr || 0)) / Math.max(1, Number(draft.inputs?.netWeightKg || 0)))}/kg dapat tertutup. Sisa umur simpan ${draft.inputs?.shelfLifeDays ?? "-"} hari masih terjaga untuk penanganan dan penjualan hasil panen.`
+      : draft.summaryForFarmer;
+  const buyerMessageText =
+    draft.track === "A"
+      ? `Yth. ${draft.matchedEntity.name},\nKami menawarkan ${String(draft.calculation.sellableWeightKg).replace(".", ",")} kg ${draft.inputs?.commodity || "hasil panen"} dengan harga target B2B ${formatIdr(draft.targetBuyerPricePerKg ?? draft.calculation.targetPricePerKg)}/kg. Sisa umur simpan ${draft.inputs?.shelfLifeDays ?? "-"} hari; stok tersedia dan siap dijadwalkan untuk pickup setelah konfirmasi Anda.\nTerima kasih.`
+      : draft.messageDraft;
+
+  const handleMarkSent = async () => {
+    if (isSent || isSending) return;
+    setIsSending(true);
+    setSendError("");
+    try {
+      await onMarkSent(draft.id, draft.matchedEntity?.name || "penerima");
+      setLocallySentDraftId(draft.id);
+    } catch (error) {
+      setSendError(error?.message || "Status pengiriman gagal dicatat. Silakan coba lagi.");
+    } finally {
+      setIsSending(false);
+    }
+  };
 
   const handleConfirmRevise = async (e) => {
     e.preventDefault();
@@ -276,7 +302,7 @@ export default function DraftDetailModal({ draft, equipmentCatalog, onClose, onA
                   <div className="flex items-center justify-between pt-0.5">
                     <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-[#E2F4EA] text-[#16794A] px-2.5 py-1 rounded-full">
                       <LockIcon className="w-3 h-3" />
-                      {draft.lockedPlan?.messageSent ? "Pesan Terkirim" : "Rencana Terkunci"}
+                      {isSent ? "Pesan Terkirim" : "Rencana Terkunci"}
                     </span>
                     <span className="text-[10px] text-[#6B6E5C]">Versi {draft.version}</span>
                   </div>
@@ -285,36 +311,39 @@ export default function DraftDetailModal({ draft, equipmentCatalog, onClose, onA
                   <div className="rounded-xl bg-[#F9F9F1] border border-[#ECECD9] p-3 space-y-1.5">
                     <div className="flex items-center justify-between">
                       <p className="text-[11px] font-bold text-[#374521]">Ringkasan untuk Petani</p>
-                      <button type="button" onClick={() => onCopyText(draft.summaryForFarmer, "Ringkasan petani")} className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#16794A] hover:underline cursor-pointer">
+                      <button type="button" onClick={() => onCopyText(farmerSummaryText, "Ringkasan petani")} className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#16794A] hover:underline cursor-pointer">
                         <CopyIcon className="w-3 h-3" />
                         Salin
                       </button>
                     </div>
-                    <p className="text-[11px] text-[#141414]/85 leading-relaxed">{draft.summaryForFarmer}</p>
+                    <p className="text-[11px] text-[#141414]/85 leading-relaxed">{farmerSummaryText}</p>
                   </div>
 
                   {/* Draf Pesan ke Pembeli / Penyedia */}
                   <div className="rounded-xl bg-[#F4F2D3] p-3 space-y-1.5">
                     <div className="flex items-center justify-between">
                       <p className="text-[11px] font-bold text-[#374521]">Draf Pesan ke {draft.track === "A" ? "Pembeli Besar" : "Penyedia Alat"}</p>
-                      <button type="button" onClick={() => onCopyText(draft.messageDraft, "Draf pesan")} className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#374521] hover:underline cursor-pointer">
+                      <button type="button" onClick={() => onCopyText(buyerMessageText, "Draf pesan")} className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#374521] hover:underline cursor-pointer">
                         <CopyIcon className="w-3 h-3" />
                         Salin
                       </button>
                     </div>
-                    <p className="text-[11px] text-[#141414]/85 whitespace-pre-line leading-relaxed">{draft.messageDraft}</p>
+                    <p className="text-[11px] text-[#141414]/85 whitespace-pre-line leading-relaxed">{buyerMessageText}</p>
                   </div>
 
-                  {!draft.lockedPlan?.messageSent && (
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => onMarkSent(draft.id, draft.matchedEntity.name)}
-                      className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[#374521] hover:bg-[#2B3719] text-white py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-60"
-                    >
-                      <SendIcon className="w-3.5 h-3.5" />
-                      <span>Tandai Ringkasan & Pesan Telah Dikirim</span>
-                    </button>
+                  <button
+                    type="button"
+                    disabled={isBusy || isSending || isSent}
+                    onClick={handleMarkSent}
+                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[#374521] hover:bg-[#2B3719] text-white py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                  >
+                    <SendIcon className="w-3.5 h-3.5" />
+                    <span>{isSent ? "Ringkasan & Pesan Telah Terkirim" : isSending ? "Mencatat pengiriman..." : "Tandai Ringkasan & Pesan Telah Dikirim"}</span>
+                  </button>
+                  {sendError && (
+                    <p role="alert" className="text-[10px] text-[#B42323] text-center">
+                      {sendError}
+                    </p>
                   )}
                 </div>
               )}
