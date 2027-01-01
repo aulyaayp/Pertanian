@@ -107,7 +107,20 @@ async function getKursOtomatis() {
 // 1. Cek server dan koneksi tabel akun tanpa membaca data pengguna.
 app.get("/api/health", async (req, res) => {
   try {
-    await pool.query("SELECT id, nama_lengkap, username, email, password_hash, role, status FROM users LIMIT 0");
+    const result = await pool.query(
+      "SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'users'",
+    );
+    const actualColumns = new Set(result.rows.map((row) => row.column_name));
+    const requiredColumns = ["id", "nama_lengkap", "username", "email", "password_hash", "role", "status"];
+    const missingColumns = requiredColumns.filter((column) => !actualColumns.has(column));
+    if (missingColumns.length > 0) {
+      return res.status(503).json({
+        status: "error",
+        message: "Database terhubung, tetapi skema tabel users berbeda dari backend.",
+        database: "connected",
+        missingColumns,
+      });
+    }
     res.json({ status: "success", message: "Backend dan database siap.", database: "connected" });
   } catch (error) {
     console.error("[Health] Database check failed:", error);
