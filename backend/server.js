@@ -104,9 +104,20 @@ async function getKursOtomatis() {
   }
 }
 
-// 1. Cek server hidup
-app.get("/api/health", (req, res) => {
-  res.json({ status: "success", message: "Backend jalan!" });
+// 1. Cek server dan koneksi tabel akun tanpa membaca data pengguna.
+app.get("/api/health", async (req, res) => {
+  try {
+    await pool.query("SELECT id, nama_lengkap, username, email, password_hash, role, status FROM users LIMIT 0");
+    res.json({ status: "success", message: "Backend dan database siap.", database: "connected" });
+  } catch (error) {
+    console.error("[Health] Database check failed:", error);
+    res.status(503).json({
+      status: "error",
+      message: "Backend aktif, tetapi database akun belum bisa diakses.",
+      database: "unavailable",
+      databaseError: error.code || error.name || "UNKNOWN",
+    });
+  }
 });
 
 // 2. Ambil multi-kurs ke IDR
