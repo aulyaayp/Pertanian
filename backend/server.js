@@ -58,20 +58,22 @@ async function getKursOtomatis() {
   }
 
   try {
-    const toParam = MATA_UANG_TARGET.join(',');
-    const res = await fetch(`https://api.frankfurter.app/latest?from=IDR&to=${toParam}`);
-    const data = await res.json();
-
     const ratesToIdr = {};
-    for (const [kode, nilaiDariIdr] of Object.entries(data.rates)) {
-      // Balik nilainya: 1 USD/EUR/SGD/... = berapa IDR
-      ratesToIdr[kode] = Math.round(1 / nilaiDariIdr);
-    }
+    let updatedAt = null;
+
+    await Promise.all(
+      MATA_UANG_TARGET.map(async (kode) => {
+        const res = await fetch(`https://api.frankfurter.app/latest?from=${kode}&to=IDR`);
+        const data = await res.json();
+        ratesToIdr[kode] = Math.round(data.rates.IDR);
+        if (!updatedAt) updatedAt = data.date;
+      })
+    );
 
     cacheKurs = {
       usdToIdr: ratesToIdr.USD || cacheKurs.usdToIdr,
       ratesToIdr,
-      updatedAt: data.date,
+      updatedAt: updatedAt || cacheKurs.updatedAt,
       terakhirUpdate: sekarang
     };
 
