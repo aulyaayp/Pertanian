@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import BackButton from "../components/BackButton.jsx";
 import CommodityBadge from "../components/CommodityBadge.jsx";
 import FarmerAvatar from "../components/FarmerAvatar.jsx";
 import StateFeedback from "../components/StateFeedback.jsx";
 import { CheckCircleIcon, ChevronRightIcon, HistoryIcon, LockIcon, LogoutIcon, UsersIcon, WrenchIcon } from "../components/Icons.jsx";
 import { formatDateTimeWib, formatIdr, formatShortDate } from "../utils/formatters.js";
+import { fetchBeritaPertanian } from "../services/api.js";
 
 const cardClass = "rounded-2xl bg-white border border-[#ECECD9] p-3.5 shadow-[0_2px_8px_rgba(55,69,33,0.04)]";
 const primaryButtonClass = "w-full rounded-full bg-[#374521] text-white py-3 text-xs font-semibold hover:bg-[#2B3719] transition cursor-pointer";
@@ -347,53 +348,68 @@ export function AccountPage({ user, cooperativeProfile, onLogout, onBack }) {
   );
 }
 
-export function NewsPage({ marketPrices, weatherForecast, equipmentCatalog, onBack }) {
-  const [category, setCategory] = useState("Semua");
-  const items = [
-    ...marketPrices.slice(0, 3).map((item) => ({
-      id: item.id,
-      category: "Harga",
-      title: `${item.shortName} ${item.changePct >= 0 ? "naik" : "turun"} ${Math.abs(item.changePct)}%`,
-      detail: `${formatIdr(item.pricePerKg)}/kg · ${item.source}`,
-      commodity: item.commodity,
-    })),
-    { id: "weather", category: "Cuaca", title: `Prakiraan ${weatherForecast.days[0]?.condition || "cuaca"} untuk wilayah tani`, detail: `Peluang hujan ${weatherForecast.days[0]?.rainChancePct ?? 0}% · BMKG`, commodity: "padi" },
-    {
-      id: "equipment",
-      category: "Alat",
-      title: `Persiapan sewa ${equipmentCatalog[0]?.type || "alat tani"} sebelum musim tanam`,
-      detail: equipmentCatalog[0]?.providerName || "Katalog alat koperasi",
-      commodity: equipmentCatalog[0]?.name || "traktor",
-    },
-  ];
-  const filteredItems = category === "Semua" ? items : items.filter((item) => item.category === category);
+export function NewsPage({ onBack }) {
+  const [berita, setBerita] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let isMounted = true;
+    fetchBeritaPertanian(20)
+      .then((items) => {
+        if (isMounted) setBerita(items);
+      })
+      .catch((fetchError) => {
+        if (isMounted) setError(fetchError?.message || "Berita gagal dimuat.");
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const formatBeritaDate = (value) => {
+    if (!value) return "Tanggal tidak tersedia";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "Tanggal tidak tersedia";
+    return new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric" }).format(date);
+  };
+
   return (
     <div className="space-y-4">
-      <PageHeading title="Berita Pertanian" subtitle="Informasi harga, cuaca, dan alat untuk kegiatan tani" onBack={onBack} />
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {["Semua", "Harga", "Cuaca", "Alat"].map((item) => (
-          <button
-            key={item}
-            type="button"
-            onClick={() => setCategory(item)}
-            className={`rounded-full px-4 py-2 text-[10px] font-semibold ${category === item ? "bg-[#374521] text-white" : "bg-white text-[#374521] border border-[#ECECD9]"}`}
-          >
-            {item}
-          </button>
-        ))}
-      </div>
-      <div className="space-y-2.5">
-        {filteredItems.map((item) => (
-          <article key={item.id} className={`${cardClass} flex items-center gap-3`}>
-            <CommodityBadge name={item.commodity} track={item.category === "Alat" ? "B" : undefined} size="md" />
-            <div>
-              <p className="text-[9px] font-bold text-[#B45309]">{item.category.toUpperCase()} · CONTOH</p>
-              <h2 className="text-xs font-bold text-[#141414] mt-0.5">{item.title}</h2>
-              <p className="text-[10px] text-[#6B6E5C] mt-1">{item.detail}</p>
-            </div>
-          </article>
-        ))}
-      </div>
+      <PageHeading title="Berita Pertanian" subtitle="Informasi pertanian terkini" onBack={onBack} />
+      {loading && (
+        <div role="status" className={`${cardClass} text-xs text-[#6B6E5C]`}>
+          Memuat berita pertanian...
+        </div>
+      )}
+      {!loading && error && (
+        <div role="alert" className="rounded-2xl border border-[#F1C7C7] bg-[#FDE8E8] p-3.5 text-xs text-[#9F2525]">
+          {error}
+        </div>
+      )}
+      {!loading && !error && berita.length === 0 && <div className={`${cardClass} text-xs text-[#6B6E5C]`}>Belum ada berita pertanian untuk ditampilkan.</div>}
+      {!loading && !error && (
+        <div className="space-y-2.5">
+          {berita.map((item, index) => (
+            <a key={`${item.link || item.title}-${index}`} href={item.link} target="_blank" rel="noreferrer" className={`${cardClass} flex items-center gap-3 hover:border-[#AAA35D] transition`}>
+              {item.thumbnail ? (
+                <img src={item.thumbnail} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-xl object-cover bg-[#F4F2D3]" />
+              ) : (
+                <span className="h-14 w-14 shrink-0 rounded-xl bg-[#E8E7C4] flex items-center justify-center text-[#374521] font-bold">NEWS</span>
+              )}
+              <div className="min-w-0">
+                <h2 className="text-xs font-bold text-[#141414] leading-snug line-clamp-2">{item.title}</h2>
+                <p className="text-[10px] text-[#6B6E5C] mt-1">
+                  {item.author || "Sumber tidak diketahui"} · {formatBeritaDate(item.pubDate)}
+                </p>
+              </div>
+            </a>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

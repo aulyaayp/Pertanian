@@ -103,7 +103,7 @@ export default function App() {
       const res = await refreshMarketData(currentUser?.name || "Penjadwal Otomatis");
       setSource(res.source);
       setData(res.data);
-      showToast("Data harga pasar, BMKG 3 hari & kurs BI diperbarui.");
+      showToast("Data kurs mata uang diperbarui.");
     } finally {
       setIsSyncing(false);
     }
@@ -325,7 +325,6 @@ export default function App() {
           farmersCount={data.farmers.length}
           drafts={data.drafts}
           marketPrices={data.marketPrices}
-          weatherForecast={data.weatherForecast}
           exchangeRates={data.exchangeRates}
           onNavigate={handleNavigate}
           onRefreshMarket={handleRefreshMarket}

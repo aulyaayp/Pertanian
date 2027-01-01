@@ -134,6 +134,24 @@ export default function DraftDetailModal({ draft, equipmentCatalog, onClose, onA
                         {draft.priceSource} · {formatShortDate(draft.priceUpdatedAt)}
                       </span>
                     </div>
+                    {draft.safePricePerKg != null && (
+                      <div className="flex justify-between gap-2">
+                        <span className="text-[#6B6E5C]">Harga aman Gemini</span>
+                        <span className="font-semibold tabular-nums">{formatIdr(draft.safePricePerKg)}/kg</span>
+                      </div>
+                    )}
+                    {draft.targetBuyerPricePerKg != null && (
+                      <div className="flex justify-between gap-2">
+                        <span className="text-[#6B6E5C]">Target pembeli Gemini</span>
+                        <span className="font-semibold tabular-nums">{formatIdr(draft.targetBuyerPricePerKg)}/kg</span>
+                      </div>
+                    )}
+                    {draft.usdToIdr != null && (
+                      <div className="flex justify-between gap-2">
+                        <span className="text-[#6B6E5C]">Kurs USD/IDR</span>
+                        <span className="font-semibold tabular-nums">{formatIdr(draft.usdToIdr)}</span>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="text-xs text-[#141414]/85 space-y-1.5 pt-2 border-t border-[#F0F0DF]">
