@@ -77,6 +77,52 @@ async function requestJson(endpoint, options = {}) {
   }
 }
 
+async function requestPricingApi(endpoint, options = {}) {
+  const configuredUrl = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
+  const baseUrl = configuredUrl.trim().replace(/\/+$/, "");
+  const { body, headers = {}, ...rest } = options;
+  const response = await fetch(`${baseUrl}${endpoint}`, {
+    ...rest,
+    headers: {
+      Accept: "application/json",
+      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...headers,
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status} pada ${endpoint}`);
+  }
+
+  const payload = await response.json();
+  if (payload?.status !== "success") {
+    throw new Error(payload?.message || `Respons tidak valid pada ${endpoint}`);
+  }
+  return payload.data;
+}
+
+export async function fetchHistory() {
+  const data = await requestPricingApi("/api/history");
+  if (!Array.isArray(data)) throw new Error("Data riwayat pricing tidak valid");
+  return data;
+}
+
+export async function createPricingRecommendation(payload) {
+  const data = await requestPricingApi("/api/pricing/recommend", { method: "POST", body: payload });
+  if (!data || !data.id) throw new Error("Data rekomendasi pricing tidak valid");
+  return data;
+}
+
+export async function submitPricingDecision({ id, decision, revisedPricePerKg }) {
+  const data = await requestPricingApi("/api/pricing/approve", {
+    method: "POST",
+    body: { id, decision, revisedPricePerKg },
+  });
+  if (!data || data.id == null) throw new Error("Data keputusan pricing tidak valid");
+  return data;
+}
+
 async function withFallback(endpoint, fallbackFn, options = {}) {
   const baseUrl = getApiBaseUrl();
   if (!baseUrl) {
@@ -732,6 +778,9 @@ export default {
   decideDraft,
   markMessageSent,
   fetchBeritaPertanian,
+  fetchHistory,
+  createPricingRecommendation,
+  submitPricingDecision,
   fetchExchangeRate,
   recommendPricing,
   approvePricing,

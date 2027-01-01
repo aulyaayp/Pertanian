@@ -44,8 +44,10 @@ export default function LoginPage({ demoUsers, onLogin, isSubmitting = false }) 
   };
 
   return (
-    <div className="min-h-dvh w-full overflow-x-hidden bg-[#ECEFD9] text-[#141414] antialiased">
-      <div className="w-full max-w-md mx-auto min-h-dvh overflow-x-hidden flex flex-col bg-[#F9F9F1] pt-[env(safe-area-inset-top)] pb-[max(env(safe-area-inset-bottom),1rem)] sm:border-x sm:border-[#DDE0C7] sm:shadow-xl sm:shadow-[#374521]/10">
+    <div className={`min-h-dvh w-full overflow-x-hidden bg-[#ECEFD9] text-[#141414] antialiased ${screen === "register" ? "pb-0" : "pb-[max(env(safe-area-inset-bottom),1rem)]"}`}>
+      <div
+        className={`w-full max-w-md mx-auto min-h-dvh overflow-x-hidden flex flex-col bg-[#F9F9F1] pt-[env(safe-area-inset-top)] ${screen === "register" ? "pb-0" : "pb-[max(env(safe-area-inset-bottom),1rem)]"} sm:border-x sm:border-[#DDE0C7] sm:shadow-xl sm:shadow-[#374521]/10`}
+      >
         {screen === "login" && (
           <>
             <FarmIllustration variant="hero" />
@@ -167,7 +169,7 @@ export default function LoginPage({ demoUsers, onLogin, isSubmitting = false }) 
                 Sudah punya akun? Masuk
               </button>
             </div>
-            <FarmIllustration variant="footer" />
+            <FarmIllustration variant="footer" className="mt-auto shrink-0" />
           </>
         )}
 
