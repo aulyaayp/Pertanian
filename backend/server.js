@@ -599,59 +599,491 @@ app.patch("/api/admin/users/:id/approve", async (req, res) => {
   }
 });
 
-// 11. Data Petani (ambil semua & tambah petani baru)
+// ============================================================
+// 11. PETANI & BLOK LAHAN (4.1)
+// ============================================================
+
 app.get("/api/petani", async (req, res) => {
   try {
-    const result = await pool.query("SELECT * FROM petani ORDER BY created_at DESC");
+    const result = await pool.query(`
+      SELECT p.*,
+        COALESCE(
+          (SELECT json_agg(b.* ORDER BY b.created_at DESC)
+           FROM blok_lahan b WHERE b.petani_id = p.id),
+          '[]'::json
+        ) AS blok_lahan
+      FROM petani p
+      ORDER BY p.created_at DESC
+    `);
     res.json({ status: "success", data: result.rows });
   } catch (err) {
-    console.error(err);
+    console.error("[GET /api/petani]", err);
     res.status(500).json({ status: "error", message: "Gagal mengambil data petani." });
+  }
+});
+
+app.get("/api/petani/:id", async (req, res) => {
+  try {
+    const petaniRes = await pool.query("SELECT * FROM petani WHERE id = $1", [req.params.id]);
+    if (petaniRes.rows.length === 0) {
+      return res.status(404).json({ status: "error", message: "Petani tidak ditemukan." });
+    }
+    const blokRes = await pool.query(
+      "SELECT * FROM blok_lahan WHERE petani_id = $1 ORDER BY created_at DESC",
+      [req.params.id],
+    );
+    res.json({ status: "success", data: { ...petaniRes.rows[0], blok_lahan: blokRes.rows } });
+  } catch (err) {
+    console.error("[GET /api/petani/:id]", err);
+    res.status(500).json({ status: "error", message: "Gagal mengambil detail petani." });
   }
 });
 
 app.post("/api/petani", async (req, res) => {
   try {
     const {
-      nama_lengkap,
-      no_hp,
-      wilayah,
-      luas_lahan_ha,
-      blok_lahan_awal,
-      komoditas_utama,
-      status_anggota,
-      persetujuan_data,
+      kode_petani, nama_lengkap, no_hp, desa, kecamatan, kabupaten,
+      kode_wilayah, status_anggota, nomor_anggota, persetujuan_data,
+      nik, rekening_ewallet,
+      kode_blok, lokasi_blok, luas_ha, komoditas, tanggal_tanam, perkiraan_panen,
     } = req.body;
 
-    if (!nama_lengkap || !wilayah || !komoditas_utama) {
-      return res.status(400).json({
-        status: "error",
-        message: "Nama lengkap, wilayah, dan komoditas utama wajib diisi.",
-      });
+    if (!nama_lengkap || !no_hp) {
+      return res.status(400).json({ status: "error", message: "Nama lengkap dan nomor HP wajib diisi." });
     }
 
-    const result = await pool.query(
+    const generatedKode = kode_petani || `PTN-${Date.now().toString().slice(-4)}`;
+    const normalizedStatus = ["member", "non-member", "baru"].includes(String(status_anggota || "").toLowerCase())
+      ? String(status_anggota).toLowerCase()
+      : "baru";
+
+    const petaniRes = await pool.query(
       `INSERT INTO petani (
-        nama_lengkap, no_hp, wilayah, luas_lahan_ha,
-        blok_lahan_awal, komoditas_utama, status_anggota, persetujuan_data
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-      RETURNING *`,
+        kode_petani, nama_lengkap, no_hp, desa, kecamatan, kabupaten,
+        kode_wilayah, status_anggota, nomor_anggota, persetujuan_data,
+        nik, rekening_ewallet
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
       [
-        nama_lengkap,
-        no_hp || null,
-        wilayah,
-        Number(String(luas_lahan_ha).replace(",", ".")) || 1.0,
-        blok_lahan_awal || null,
-        komoditas_utama,
-        status_anggota || "Anggota",
-        Boolean(persetujuan_data),
+        generatedKode, nama_lengkap, no_hp, desa || null, kecamatan || null, kabupaten || null,
+        kode_wilayah || null, normalizedStatus, nomor_anggota || null, persetujuan_data !== false,
+        nik || null, rekening_ewallet || null,
       ],
     );
 
+    const petani = petaniRes.rows[0];
+    let blokAwal = null;
+
+    if (kode_blok && komoditas) {
+      const blokRes = await pool.query(
+        `INSERT INTO blok_lahan (petani_id, kode_blok, lokasi, luas_ha, komoditas, tanggal_tanam, perkiraan_panen)
+         VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+        [
+          petani.id, kode_blok, lokasi_blok || desa || kabupaten || null,
+          Number(String(luas_ha || 0).replace(",", ".")), komoditas,
+          tanggal_tanam || null, perkiraan_panen || null,
+        ],
+      );
+      blokAwal = blokRes.rows[0];
+    }
+
+    res.status(201).json({ status: "success", data: { ...petani, blok_lahan: blokAwal ? [blokAwal] : [] } });
+  } catch (err) {
+    console.error("[POST /api/petani]", err);
+    res.status(500).json({ status: "error", message: "Gagal menyimpan data petani." });
+  }
+});
+
+app.get("/api/blok-lahan", async (req, res) => {
+  const { petani_id } = req.query;
+  try {
+    const result = petani_id
+      ? await pool.query("SELECT * FROM blok_lahan WHERE petani_id = $1 ORDER BY created_at DESC", [petani_id])
+      : await pool.query("SELECT * FROM blok_lahan ORDER BY created_at DESC");
+    res.json({ status: "success", data: result.rows });
+  } catch (err) {
+    console.error("[GET /api/blok-lahan]", err);
+    res.status(500).json({ status: "error", message: "Gagal mengambil data blok lahan." });
+  }
+});
+
+app.post("/api/blok-lahan", async (req, res) => {
+  try {
+    const { petani_id, kode_blok, lokasi, luas_ha, komoditas, tanggal_tanam, perkiraan_panen } = req.body;
+    if (!petani_id || !kode_blok || !komoditas) {
+      return res.status(400).json({ status: "error", message: "petani_id, kode_blok, dan komoditas wajib diisi." });
+    }
+    const result = await pool.query(
+      `INSERT INTO blok_lahan (petani_id, kode_blok, lokasi, luas_ha, komoditas, tanggal_tanam, perkiraan_panen)
+       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+      [petani_id, kode_blok, lokasi || null, Number(String(luas_ha || 0).replace(",", ".")), komoditas, tanggal_tanam || null, perkiraan_panen || null],
+    );
     res.status(201).json({ status: "success", data: result.rows[0] });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ status: "error", message: "Gagal menyimpan data petani." });
+    console.error("[POST /api/blok-lahan]", err);
+    res.status(500).json({ status: "error", message: "Gagal menambahkan blok lahan." });
+  }
+});
+
+app.delete("/api/blok-lahan/:id", async (req, res) => {
+  try {
+    const result = await pool.query("DELETE FROM blok_lahan WHERE id = $1 RETURNING id", [req.params.id]);
+    if (result.rows.length === 0) return res.status(404).json({ status: "error", message: "Blok lahan tidak ditemukan." });
+    res.json({ status: "success", message: "Blok lahan berhasil dihapus." });
+  } catch (err) {
+    console.error("[DELETE /api/blok-lahan/:id]", err);
+    res.status(500).json({ status: "error", message: "Gagal menghapus blok lahan." });
+  }
+});
+
+// ============================================================
+// 12. LOT PANEN & BIAYA - JALUR A (4.2)
+// ============================================================
+
+app.get("/api/lot-panen", async (req, res) => {
+  const { petani_id } = req.query;
+  try {
+    const result = petani_id
+      ? await pool.query("SELECT * FROM lot_panen WHERE petani_id = $1 ORDER BY created_at DESC", [petani_id])
+      : await pool.query("SELECT * FROM lot_panen ORDER BY created_at DESC");
+    res.json({ status: "success", data: result.rows });
+  } catch (err) {
+    console.error("[GET /api/lot-panen]", err);
+    res.status(500).json({ status: "error", message: "Gagal mengambil data lot panen." });
+  }
+});
+
+app.post("/api/lot-panen", async (req, res) => {
+  try {
+    const {
+      petani_id, blok_lahan_id, komoditas, varietas, mutu_grade, catatan_sortir,
+      berat_bersih_kg, tanggal_panen, sisa_umur_simpan_hari, biaya_produksi_total,
+      biaya_pasca_panen_per_kg, perkiraan_susut_persen, fee_koperasi_persen, foto_hasil_panen_url,
+    } = req.body;
+
+    if (!petani_id || !komoditas || !mutu_grade || !berat_bersih_kg || !tanggal_panen || sisa_umur_simpan_hari == null) {
+      return res.status(400).json({ status: "error", message: "Data wajib lot panen belum lengkap." });
+    }
+
+    const result = await pool.query(
+      `INSERT INTO lot_panen (
+        petani_id, blok_lahan_id, komoditas, varietas, mutu_grade, catatan_sortir,
+        berat_bersih_kg, tanggal_panen, sisa_umur_simpan_hari, biaya_produksi_total,
+        biaya_pasca_panen_per_kg, perkiraan_susut_persen, fee_koperasi_persen, foto_hasil_panen_url
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
+      [
+        petani_id, blok_lahan_id || null, komoditas, varietas || null, mutu_grade, catatan_sortir || null,
+        Number(berat_bersih_kg), tanggal_panen, Number(sisa_umur_simpan_hari),
+        Number(biaya_produksi_total || 0), Number(biaya_pasca_panen_per_kg || 0),
+        Number(perkiraan_susut_persen || 0), Number(fee_koperasi_persen || 0), foto_hasil_panen_url || null,
+      ],
+    );
+    res.status(201).json({ status: "success", data: result.rows[0] });
+  } catch (err) {
+    console.error("[POST /api/lot-panen]", err);
+    res.status(500).json({ status: "error", message: "Gagal menyimpan lot panen." });
+  }
+});
+
+// ============================================================
+// 13. HARGA PASAR & KONDISI (4.3)
+// ============================================================
+
+app.get("/api/harga-pasar", async (req, res) => {
+  const { komoditas, wilayah } = req.query;
+  try {
+    const result = await pool.query(
+      `SELECT * FROM harga_pasar
+       WHERE ($1::text IS NULL OR LOWER(komoditas) = LOWER($1))
+         AND ($2::text IS NULL OR LOWER(wilayah) = LOWER($2))
+       ORDER BY tanggal_data DESC, created_at DESC`,
+      [komoditas || null, wilayah || null],
+    );
+    res.json({ status: "success", data: result.rows });
+  } catch (err) {
+    console.error("[GET /api/harga-pasar]", err);
+    res.status(500).json({ status: "error", message: "Gagal mengambil data harga pasar." });
+  }
+});
+
+app.post("/api/harga-pasar", async (req, res) => {
+  try {
+    const {
+      komoditas, mutu_grade, satuan, tingkat_harga, wilayah,
+      harga, tanggal_data, hpp_hap, prakiraan_cuaca_3hari, kurs_usd_idr, sumber_data,
+    } = req.body;
+
+    if (!komoditas || !tingkat_harga || !wilayah || harga == null || !tanggal_data) {
+      return res.status(400).json({ status: "error", message: "Data wajib harga pasar belum lengkap." });
+    }
+
+    const result = await pool.query(
+      `INSERT INTO harga_pasar (
+        komoditas, mutu_grade, satuan, tingkat_harga, wilayah,
+        harga, tanggal_data, hpp_hap, prakiraan_cuaca_3hari, kurs_usd_idr, sumber_data
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+      [
+        komoditas, mutu_grade || null, satuan || "Rp/kg", String(tingkat_harga).toLowerCase(), wilayah,
+        Number(harga), tanggal_data, hpp_hap != null ? Number(hpp_hap) : null,
+        prakiraan_cuaca_3hari ? JSON.stringify(prakiraan_cuaca_3hari) : null,
+        kurs_usd_idr != null ? Number(kurs_usd_idr) : null, sumber_data || null,
+      ],
+    );
+    res.status(201).json({ status: "success", data: result.rows[0] });
+  } catch (err) {
+    console.error("[POST /api/harga-pasar]", err);
+    res.status(500).json({ status: "error", message: "Gagal menyimpan harga pasar." });
+  }
+});
+
+// ============================================================
+// 14. PEMBELI & KEBUTUHAN PEMBELI B2B (4.4)
+// ============================================================
+
+app.get("/api/pembeli", async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT pb.*,
+        COALESCE(
+          (SELECT json_agg(k.* ORDER BY k.created_at DESC)
+           FROM kebutuhan_pembeli k WHERE k.pembeli_id = pb.id),
+          '[]'::json
+        ) AS kebutuhan
+      FROM pembeli pb
+      ORDER BY pb.created_at DESC
+    `);
+    res.json({ status: "success", data: result.rows });
+  } catch (err) {
+    console.error("[GET /api/pembeli]", err);
+    res.status(500).json({ status: "error", message: "Gagal mengambil data pembeli." });
+  }
+});
+
+app.post("/api/pembeli", async (req, res) => {
+  try {
+    const { nama_usaha, nib, alamat, kontak_person, penilaian_ketepatan_bayar } = req.body;
+    if (!nama_usaha || !alamat || !kontak_person) {
+      return res.status(400).json({ status: "error", message: "nama_usaha, alamat, dan kontak_person wajib diisi." });
+    }
+    const result = await pool.query(
+      `INSERT INTO pembeli (nama_usaha, nib, alamat, kontak_person, penilaian_ketepatan_bayar)
+       VALUES ($1,$2,$3,$4,$5) RETURNING *`,
+      [nama_usaha, nib || null, alamat, kontak_person, penilaian_ketepatan_bayar || null],
+    );
+    res.status(201).json({ status: "success", data: result.rows[0] });
+  } catch (err) {
+    console.error("[POST /api/pembeli]", err);
+    res.status(500).json({ status: "error", message: "Gagal menyimpan data pembeli." });
+  }
+});
+
+app.get("/api/kebutuhan-pembeli", async (req, res) => {
+  try {
+    const result = await pool.query("SELECT * FROM kebutuhan_pembeli ORDER BY created_at DESC");
+    res.json({ status: "success", data: result.rows });
+  } catch (err) {
+    console.error("[GET /api/kebutuhan-pembeli]", err);
+    res.status(500).json({ status: "error", message: "Gagal mengambil kebutuhan pembeli." });
+  }
+});
+
+app.post("/api/kebutuhan-pembeli", async (req, res) => {
+  try {
+    const {
+      pembeli_id, komoditas, mutu_grade, volume_kg, periode,
+      harga_beli_max, lokasi_terima, jadwal_terima, tempo_cara_bayar, masa_berlaku,
+    } = req.body;
+
+    if (!pembeli_id || !komoditas || !volume_kg || !harga_beli_max || !lokasi_terima || !tempo_cara_bayar || !masa_berlaku) {
+      return res.status(400).json({ status: "error", message: "Data wajib kebutuhan pembeli belum lengkap." });
+    }
+
+    const result = await pool.query(
+      `INSERT INTO kebutuhan_pembeli (
+        pembeli_id, komoditas, mutu_grade, volume_kg, periode,
+        harga_beli_max, lokasi_terima, jadwal_terima, tempo_cara_bayar, masa_berlaku
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+      [
+        pembeli_id, komoditas, mutu_grade || null, Number(volume_kg), periode || null,
+        Number(harga_beli_max), lokasi_terima, jadwal_terima || null, tempo_cara_bayar, masa_berlaku,
+      ],
+    );
+    res.status(201).json({ status: "success", data: result.rows[0] });
+  } catch (err) {
+    console.error("[POST /api/kebutuhan-pembeli]", err);
+    res.status(500).json({ status: "error", message: "Gagal menyimpan kebutuhan pembeli." });
+  }
+});
+
+// ============================================================
+// 15. PENYEDIA ALAT, ALAT PERTANIAN & JADWAL SEWA - JALUR B (4.5)
+// ============================================================
+
+app.get("/api/penyedia-alat", async (req, res) => {
+  try {
+    const result = await pool.query("SELECT * FROM penyedia_alat ORDER BY created_at DESC");
+    res.json({ status: "success", data: result.rows });
+  } catch (err) {
+    console.error("[GET /api/penyedia-alat]", err);
+    res.status(500).json({ status: "error", message: "Gagal mengambil data penyedia alat." });
+  }
+});
+
+app.post("/api/penyedia-alat", async (req, res) => {
+  try {
+    const { nama_penyedia, kontak, wilayah_layanan } = req.body;
+    if (!nama_penyedia || !kontak || !wilayah_layanan) {
+      return res.status(400).json({ status: "error", message: "nama_penyedia, kontak, dan wilayah_layanan wajib diisi." });
+    }
+    const result = await pool.query(
+      `INSERT INTO penyedia_alat (nama_penyedia, kontak, wilayah_layanan)
+       VALUES ($1,$2,$3) RETURNING *`,
+      [nama_penyedia, kontak, wilayah_layanan],
+    );
+    res.status(201).json({ status: "success", data: result.rows[0] });
+  } catch (err) {
+    console.error("[POST /api/penyedia-alat]", err);
+    res.status(500).json({ status: "error", message: "Gagal menyimpan penyedia alat." });
+  }
+});
+
+app.get("/api/alat-pertanian", async (req, res) => {
+  try {
+    const result = await pool.query("SELECT * FROM alat_pertanian ORDER BY created_at DESC");
+    res.json({ status: "success", data: result.rows });
+  } catch (err) {
+    console.error("[GET /api/alat-pertanian]", err);
+    res.status(500).json({ status: "error", message: "Gagal mengambil data alat pertanian." });
+  }
+});
+
+app.post("/api/alat-pertanian", async (req, res) => {
+  try {
+    const {
+      penyedia_id, jenis_alat, kapasitas, tarif, satuan_tarif,
+      biaya_operator, biaya_bbm, biaya_antar_jemput, uang_muka, denda, ketentuan_batal,
+    } = req.body;
+
+    if (!penyedia_id || !jenis_alat || tarif == null || !satuan_tarif) {
+      return res.status(400).json({ status: "error", message: "penyedia_id, jenis_alat, tarif, dan satuan_tarif wajib diisi." });
+    }
+
+    const result = await pool.query(
+      `INSERT INTO alat_pertanian (
+        penyedia_id, jenis_alat, kapasitas, tarif, satuan_tarif,
+        biaya_operator, biaya_bbm, biaya_antar_jemput, uang_muka, denda, ketentuan_batal
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+      [
+        penyedia_id, jenis_alat, kapasitas || null, Number(tarif), String(satuan_tarif).toLowerCase(),
+        Number(biaya_operator || 0), Number(biaya_bbm || 0), Number(biaya_antar_jemput || 0),
+        uang_muka != null ? Number(uang_muka) : null, denda != null ? Number(denda) : null, ketentuan_batal || null,
+      ],
+    );
+    res.status(201).json({ status: "success", data: result.rows[0] });
+  } catch (err) {
+    console.error("[POST /api/alat-pertanian]", err);
+    res.status(500).json({ status: "error", message: "Gagal menyimpan alat pertanian." });
+  }
+});
+
+app.get("/api/jadwal-sewa-alat", async (req, res) => {
+  const { petani_id } = req.query;
+  try {
+    const result = petani_id
+      ? await pool.query("SELECT * FROM jadwal_sewa_alat WHERE petani_id = $1 ORDER BY tanggal_sewa DESC", [petani_id])
+      : await pool.query("SELECT * FROM jadwal_sewa_alat ORDER BY tanggal_sewa DESC");
+    res.json({ status: "success", data: result.rows });
+  } catch (err) {
+    console.error("[GET /api/jadwal-sewa-alat]", err);
+    res.status(500).json({ status: "error", message: "Gagal mengambil jadwal sewa alat." });
+  }
+});
+
+app.post("/api/jadwal-sewa-alat", async (req, res) => {
+  try {
+    const { alat_id, petani_id, blok_lahan_id, tanggal_sewa, durasi, luas_ha, total_biaya, status } = req.body;
+    if (!alat_id || !petani_id || !tanggal_sewa || durasi == null) {
+      return res.status(400).json({ status: "error", message: "alat_id, petani_id, tanggal_sewa, dan durasi wajib diisi." });
+    }
+    const result = await pool.query(
+      `INSERT INTO jadwal_sewa_alat (alat_id, petani_id, blok_lahan_id, tanggal_sewa, durasi, luas_ha, total_biaya, status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+      [
+        alat_id, petani_id, blok_lahan_id || null, tanggal_sewa, Number(durasi),
+        luas_ha != null ? Number(String(luas_ha).replace(",", ".")) : null,
+        Number(total_biaya || 0), status || "DRAF",
+      ],
+    );
+    res.status(201).json({ status: "success", data: result.rows[0] });
+  } catch (err) {
+    console.error("[POST /api/jadwal-sewa-alat]", err);
+    res.status(500).json({ status: "error", message: "Gagal menyimpan jadwal sewa alat." });
+  }
+});
+
+// ============================================================
+// 16. DRAF KEPUTUSAN & AUDIT LOG (4.6)
+// ============================================================
+
+app.get("/api/draf-keputusan", async (req, res) => {
+  try {
+    const result = await pool.query("SELECT * FROM draf_keputusan ORDER BY created_at DESC");
+    res.json({ status: "success", data: result.rows });
+  } catch (err) {
+    console.error("[GET /api/draf-keputusan]", err);
+    res.status(500).json({ status: "error", message: "Gagal mengambil draf keputusan." });
+  }
+});
+
+app.post("/api/draf-keputusan", async (req, res) => {
+  try {
+    const { nomor_draf, jenis, versi, status, angka_masukan, hasil_hitung, alasan_ai, peringatan_ai, dibuat_oleh } = req.body;
+    if (!jenis) {
+      return res.status(400).json({ status: "error", message: "Field jenis wajib diisi." });
+    }
+    const generatedNomor = nomor_draf || `DRF-${Date.now().toString().slice(-6)}`;
+    const result = await pool.query(
+      `INSERT INTO draf_keputusan (nomor_draf, jenis, versi, status, angka_masukan, hasil_hitung, alasan_ai, peringatan_ai, dibuat_oleh)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+      [
+        generatedNomor, jenis, Number(versi || 1), status || "DRAF",
+        JSON.stringify(angka_masukan || {}), JSON.stringify(hasil_hitung || {}),
+        alasan_ai || null, peringatan_ai || null, dibuat_oleh || null,
+      ],
+    );
+    res.status(201).json({ status: "success", data: result.rows[0] });
+  } catch (err) {
+    console.error("[POST /api/draf-keputusan]", err);
+    res.status(500).json({ status: "error", message: "Gagal menyimpan draf keputusan." });
+  }
+});
+
+app.get("/api/audit-log", async (req, res) => {
+  try {
+    const result = await pool.query("SELECT * FROM audit_log ORDER BY created_at DESC");
+    res.json({ status: "success", data: result.rows });
+  } catch (err) {
+    console.error("[GET /api/audit-log]", err);
+    res.status(500).json({ status: "error", message: "Gagal mengambil audit log." });
+  }
+});
+
+app.post("/api/audit-log", async (req, res) => {
+  try {
+    const { draf_id, user_id, keputusan, nilai_lama, nilai_baru, alasan } = req.body;
+    const result = await pool.query(
+      `INSERT INTO audit_log (draf_id, user_id, keputusan, nilai_lama, nilai_baru, alasan)
+       VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
+      [
+        draf_id || null, user_id || null, keputusan || null,
+        nilai_lama ? JSON.stringify(nilai_lama) : null,
+        nilai_baru ? JSON.stringify(nilai_baru) : null,
+        alasan || null,
+      ],
+    );
+    res.status(201).json({ status: "success", data: result.rows[0] });
+  } catch (err) {
+    console.error("[POST /api/audit-log]", err);
+    res.status(500).json({ status: "error", message: "Gagal menyimpan audit log." });
   }
 });
 
