@@ -769,6 +769,45 @@ app.post("/api/blok-lahan", async (req, res) => {
   }
 });
 
+// Ubah data blok lahan berdasarkan ID (mendukung PUT dan PATCH)
+async function updateBlokLahanHandler(req, res) {
+  const { id } = req.params;
+  const { kode_blok, lokasi, luas_ha, komoditas, tanggal_tanam, perkiraan_panen } = req.body;
+
+  const parsedLuas = luas_ha !== undefined && luas_ha !== null && String(luas_ha).trim() !== "" ? Number(String(luas_ha).replace(",", ".")) : null;
+
+  try {
+    const result = await pool.query(
+      `UPDATE blok_lahan SET
+        kode_blok = COALESCE($1, kode_blok),
+        lokasi = COALESCE($2, lokasi),
+        luas_ha = COALESCE($3, luas_ha),
+        komoditas = COALESCE($4, komoditas),
+        tanggal_tanam = COALESCE($5, tanggal_tanam),
+        perkiraan_panen = COALESCE($6, perkiraan_panen)
+      WHERE id = $7
+      RETURNING *`,
+      [kode_blok ?? null, lokasi ?? null, Number.isFinite(parsedLuas) ? parsedLuas : null, komoditas ?? null, tanggal_tanam || null, perkiraan_panen || null, id],
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ status: "error", message: "Blok lahan tidak ditemukan." });
+    }
+
+    res.json({
+      status: "success",
+      message: "Data blok lahan berhasil diperbarui.",
+      data: result.rows[0],
+    });
+  } catch (err) {
+    console.error("[PUT/PATCH /api/blok-lahan/:id]", err);
+    res.status(500).json({ status: "error", message: "Gagal memperbarui data blok lahan." });
+  }
+}
+
+app.put("/api/blok-lahan/:id", updateBlokLahanHandler);
+app.patch("/api/blok-lahan/:id", updateBlokLahanHandler);
+
 app.delete("/api/blok-lahan/:id", async (req, res) => {
   try {
     const result = await pool.query("DELETE FROM blok_lahan WHERE id = $1 RETURNING id", [req.params.id]);
