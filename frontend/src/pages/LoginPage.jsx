@@ -17,7 +17,6 @@ export default function LoginPage({ onLogin, isSubmitting = false }) {
   const [isRegistering, setIsRegistering] = useState(false);
   const [registerForm, setRegisterForm] = useState({
     fullName: "",
-    username: "",
     email: "",
     phone: "",
     password: "",
@@ -31,7 +30,7 @@ export default function LoginPage({ onLogin, isSubmitting = false }) {
       const normalizedEmail = email.trim();
       await onLogin({ email: normalizedEmail, password });
     } catch (error) {
-      setAuthError(error?.message || "Username atau kata sandi salah. Coba periksa kembali.");
+      setAuthError(error?.message || "Email atau kata sandi salah. Coba periksa kembali.");
     }
   };
 
@@ -40,6 +39,10 @@ export default function LoginPage({ onLogin, isSubmitting = false }) {
     const normalizedEmail = registerForm.email.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       setRegisterError("Format email belum valid.");
+      return;
+    }
+    if (registerForm.password.length < 8) {
+      setRegisterError("Kata sandi minimal 8 karakter.");
       return;
     }
     if (registerForm.password !== registerForm.confirmPassword) {
@@ -51,7 +54,6 @@ export default function LoginPage({ onLogin, isSubmitting = false }) {
     try {
       await registerUser({
         namaLengkap: registerForm.fullName.trim(),
-        username: registerForm.username.trim(),
         email: normalizedEmail,
         noHp: registerForm.phone.trim(),
         password: registerForm.password,
@@ -149,7 +151,6 @@ export default function LoginPage({ onLogin, isSubmitting = false }) {
               <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
                 {[
                   { key: "fullName", label: "Nama lengkap", placeholder: "Nama sesuai identitas", type: "text", autoComplete: "name" },
-                  { key: "username", label: "Username", placeholder: "Contoh: budi.pengurus", type: "text", autoComplete: "username" },
                   { key: "email", label: "Email", placeholder: "nama@koperasi.id", type: "email", autoComplete: "email" },
                   { key: "phone", label: "Nomor HP", placeholder: "08xx-xxxx-xxxx", type: "tel", autoComplete: "tel" },
                   { key: "password", label: "Kata sandi", placeholder: "Minimal 8 karakter", type: "password", autoComplete: "new-password" },

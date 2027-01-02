@@ -140,7 +140,7 @@ app.get("/api/health", async (req, res) => {
     await ensureUserRegistrationSchema();
     const result = await pool.query("SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'users'");
     const actualColumns = new Set(result.rows.map((row) => row.column_name));
-    const requiredColumns = ["id", "nama_lengkap", "email", "no_hp", "password", "role", "status", "created_at"];
+    const requiredColumns = ["id", "nama_lengkap", "email", "no_hp", "password_hash", "role", "status", "created_at"];
     const missingColumns = requiredColumns.filter((column) => !actualColumns.has(column));
     if (missingColumns.length > 0) {
       return res.status(503).json({
@@ -368,7 +368,7 @@ app.get("/api/berita", async (req, res) => {
   }
 });
 
-// 7. Register (sesuai kolom users: Nama lengkap, Email, Nomor HP, Kata sandi)
+// 7. Register (sesuai kolom users: Nama lengkap, Email, Nomor HP, password_hash)
 app.post("/api/auth/register", async (req, res) => {
   const { namaLengkap, email, noHp, password } = req.body;
   const normalizedName = String(namaLengkap || "").trim();
@@ -399,7 +399,7 @@ app.post("/api/auth/register", async (req, res) => {
 
     const passwordHash = await bcrypt.hash(password, 10);
     const result = await pool.query(
-      `INSERT INTO users (nama_lengkap, email, no_hp, password, role, status)
+      `INSERT INTO users (nama_lengkap, email, no_hp, password_hash, role, status)
        VALUES ($1, $2, $3, $4, 'PENGURUS', 'PENDING')
        RETURNING id, nama_lengkap, email, no_hp, role, status, created_at`,
       [normalizedName, normalizedEmail, normalizedPhone, passwordHash],
@@ -420,14 +420,14 @@ app.post("/api/auth/register", async (req, res) => {
       return res.status(409).json({ status: "error", message: "Email sudah terdaftar." });
     }
     if (err.code === "42703" || err.code === "42P01" || err.code === "42501" || err.code === "42804") {
-      return res.status(503).json({ status: "error", message: "Skema tabel users belum sesuai atau akun database belum memiliki izin migrasi. Pastikan kolom nama_lengkap, email, no_hp, password dan id tersedia." });
+      return res.status(503).json({ status: "error", message: "Skema tabel users belum sesuai atau akun database belum memiliki izin migrasi. Pastikan kolom nama_lengkap, email, no_hp, password_hash dan id tersedia." });
     }
 
     return res.status(500).json({ status: "error", message: "Pendaftaran gagal karena layanan database bermasalah. Coba kembali beberapa saat lagi." });
   }
 });
 
-// 8. Login menggunakan email dan password
+// 8. Login menggunakan email dan password_hash
 app.post("/api/auth/login", async (req, res) => {
   const { email, username, password } = req.body;
   const identifier = String(email || username || "")
@@ -450,7 +450,7 @@ app.post("/api/auth/login", async (req, res) => {
     }
 
     const user = result.rows[0];
-    const storedPassword = typeof user.password === "string" ? user.password : "";
+    const storedPassword = typeof user.password_hash === "string" ? user.password_hash : "";
     let cocok = await bcrypt.compare(String(password), storedPassword);
 
     // Upgrade legacy rows that still contain a plain password.
@@ -460,7 +460,7 @@ app.post("/api/auth/login", async (req, res) => {
       const storedBytes = Buffer.from(storedPassword);
       if (submittedBytes.length === storedBytes.length && timingSafeEqual(submittedBytes, storedBytes)) {
         const upgradedHash = await bcrypt.hash(String(password), 10);
-        await pool.query("UPDATE users SET password = $1 WHERE id = $2 AND password = $3", [upgradedHash, user.id, storedPassword]);
+        await pool.query("UPDATE users SET password_hash = $1 WHERE id = $2 AND password_hash = $3", [upgradedHash, user.id, storedPassword]);
         cocok = true;
       }
     }
