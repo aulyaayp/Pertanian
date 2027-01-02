@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import CommodityBadge from "./CommodityBadge.jsx";
+import Modal from "./Modal.jsx";
 import TanzoraLogo from "./TanzoraLogo.jsx";
-import { AlertTriangleIcon, CheckCircleIcon, CopyIcon, LockIcon, RefreshIcon, SendIcon, XCircleIcon } from "./Icons.jsx";
+import { AlertTriangleIcon, CheckCircleIcon, CopyIcon, LockIcon, RefreshIcon, SendIcon } from "./Icons.jsx";
 import { DRAFT_STATUS_META, formatDateTimeWib, formatIdr, formatShortDate } from "../utils/formatters.js";
 
 /**
@@ -9,8 +11,8 @@ import { DRAFT_STATUS_META, formatDateTimeWib, formatIdr, formatShortDate } from
  * mengikuti `06 · Draf dan Persetujuan.png` (Tinjau Draf, Ubah Draf, Tolak Draf, Rencana Terkunci).
  * Seluruh props, state, dan handler bisnis dipertahankan.
  */
-export default function DraftDetailModal({ draft, equipmentCatalog, onClose, onApprove, onReject, onRevise, onRequeue, onMarkSent, onCopyText, isBusy = false }) {
-  const [mode, setMode] = useState("review"); // 'review' | 'edit' | 'reject'
+export default function DraftDetailModal({ draft, equipmentCatalog, onClose, onApprove, onReject, onRevise, onRequeue, onMarkSent, onCopyText, onNavigate, initialMode = "review", isBusy = false, routePage = false, routeTitle = null }) {
+  const [mode, setMode] = useState(initialMode); // 'review' | 'edit' | 'reject'
   const [note, setNote] = useState("");
   const [rejectReason, setRejectReason] = useState("");
   const [editNote, setEditNote] = useState("");
@@ -18,6 +20,7 @@ export default function DraftDetailModal({ draft, equipmentCatalog, onClose, onA
   const [locallySentDraftId, setLocallySentDraftId] = useState(null);
   const [isSending, setIsSending] = useState(false);
   const [sendError, setSendError] = useState("");
+  const [confirmApproval, setConfirmApproval] = useState(false);
 
   const statusMeta = DRAFT_STATUS_META[draft.status] || DRAFT_STATUS_META.pending_approval;
   const isPending = draft.status === "pending_approval";
@@ -41,17 +44,24 @@ export default function DraftDetailModal({ draft, equipmentCatalog, onClose, onA
       : draft.messageDraft;
 
   const handleMarkSent = async () => {
-    if (isSent || isSending) return;
+    if (isSent || isSending) return false;
     setIsSending(true);
     setSendError("");
     try {
       await onMarkSent(draft.id, draft.matchedEntity?.name || "penerima");
       setLocallySentDraftId(draft.id);
+      return true;
     } catch (error) {
       setSendError(error?.message || "Status pengiriman gagal dicatat. Silakan coba lagi.");
+      return false;
     } finally {
       setIsSending(false);
     }
+  };
+
+  const handleSendAndContinue = async () => {
+    const sent = await handleMarkSent();
+    if (sent && routePage) onNavigate?.("/draf/terkunci");
   };
 
   const handleConfirmRevise = async (e) => {
@@ -83,20 +93,36 @@ export default function DraftDetailModal({ draft, equipmentCatalog, onClose, onA
 
   const handleConfirmReject = async (e) => {
     e.preventDefault();
+    await submitReject(false);
+  };
+
+  const submitReject = async (recalculate) => {
     if (!rejectReason.trim()) return;
-    await onReject(draft.id, rejectReason.trim());
+    await onReject(draft.id, rejectReason.trim(), { recalculate });
     setMode("review");
     setRejectReason("");
   };
 
-  return (
-    <div className="fixed inset-0 z-50 bg-[#141414]/45 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="w-full max-w-md max-h-[93vh] flex flex-col bg-[#F9F9F1] rounded-t-[28px] sm:rounded-[28px] shadow-2xl overflow-hidden border border-[#E2E2D4]">
+  const isRental = draft.track === "B";
+  const approvalTitle = isRental ? "Setujui dan kunci jadwal sewa?" : "Setujui dan kunci rencana?";
+  const approvalDescription = isRental
+    ? `Jadwal ${draft.inputs?.durationDays || 1} hari untuk ${draft.title} akan dikunci setelah disetujui.`
+    : `${draft.inputs?.commodity || "Penawaran"} akan dikunci. Perubahan setelahnya dibuat sebagai versi baru.`;
+
+  const modalContent = (
+    <div className={routePage ? "w-full" : "fixed inset-0 z-50 flex items-end justify-center bg-[#141414]/45 p-0 backdrop-blur-xs sm:items-center sm:p-4"}>
+      <div
+        className={
+          routePage
+            ? "flex min-h-[calc(100dvh-2rem)] w-full flex-col overflow-hidden bg-[#F9F9F1]"
+            : "flex max-h-[93vh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] border border-[#E2E2D4] bg-[#F9F9F1] shadow-2xl sm:rounded-[28px]"
+        }
+      >
         {/* Header bundar kembali ala `06 · Draf dan Persetujuan.png` */}
         <div className="bg-[#F9F9F1] px-4 pt-4 pb-3 flex items-center gap-3 shrink-0 border-b border-[#ECECD9]">
           <button
             type="button"
-            onClick={() => (mode === "review" ? onClose() : setMode("review"))}
+            onClick={() => (routePage || mode === "review" ? onClose() : setMode("review"))}
             aria-label="Kembali"
             className="w-9 h-9 rounded-full bg-white border border-[#E6E6D4] shadow-[0_2px_8px_rgba(55,69,33,0.06)] flex items-center justify-center text-[#374521] hover:bg-[#E8E7C4] cursor-pointer shrink-0"
           >
@@ -105,7 +131,7 @@ export default function DraftDetailModal({ draft, equipmentCatalog, onClose, onA
             </svg>
           </button>
           <div className="min-w-0 flex-1">
-            <h3 className="text-[18px] font-bold text-[#141414] leading-tight truncate">{headerTitle}</h3>
+            <h3 className="text-subtitle font-bold text-[#141414] leading-tight truncate">{routeTitle || headerTitle}</h3>
             <p className="text-[11px] text-[#6B6E5C] truncate">{headerSubtitle}</p>
           </div>
           <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full shrink-0 ${statusMeta.badgeClass}`}>{statusMeta.shortLabel || statusMeta.label}</span>
@@ -334,11 +360,11 @@ export default function DraftDetailModal({ draft, equipmentCatalog, onClose, onA
                   <button
                     type="button"
                     disabled={isBusy || isSending || isSent}
-                    onClick={handleMarkSent}
+                    onClick={routePage && draft.track === "A" ? handleSendAndContinue : handleMarkSent}
                     className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[#374521] hover:bg-[#2B3719] text-white py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     <SendIcon className="w-3.5 h-3.5" />
-                    <span>{isSent ? "Ringkasan & Pesan Telah Terkirim" : isSending ? "Mencatat pengiriman..." : "Tandai Ringkasan & Pesan Telah Dikirim"}</span>
+                    <span>{isSent ? "Ringkasan & Pesan Telah Terkirim" : isSending ? "Mencatat pengiriman..." : routePage && draft.track === "A" ? "Saya sudah periksa, kirim" : "Tandai Ringkasan & Pesan Telah Dikirim"}</span>
                   </button>
                   {sendError && (
                     <p role="alert" className="text-[10px] text-[#B42323] text-center">
@@ -505,7 +531,7 @@ export default function DraftDetailModal({ draft, equipmentCatalog, onClose, onA
               <button
                 type="button"
                 disabled={isBusy}
-                onClick={() => onApprove(draft.id, note.trim())}
+                onClick={() => setConfirmApproval(true)}
                 className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[#374521] hover:bg-[#2B3719] text-white py-3 text-sm font-semibold shadow-sm cursor-pointer disabled:bg-[#D5D7CF]"
               >
                 <CheckCircleIcon className="w-4 h-4" />
@@ -570,7 +596,7 @@ export default function DraftDetailModal({ draft, equipmentCatalog, onClose, onA
                 <RefreshIcon className="w-4 h-4" />
                 <span>Hitung ulang dan simpan</span>
               </button>
-              <button type="button" onClick={() => setMode("review")} className="w-full rounded-full bg-[#E8E7C4] hover:bg-[#DDDCAB] text-[#374521] py-2.5 text-xs font-bold cursor-pointer">
+              <button type="button" onClick={() => (routePage ? onClose() : setMode("review"))} className="w-full rounded-full bg-[#E8E7C4] hover:bg-[#DDDCAB] text-[#374521] py-2.5 text-xs font-bold cursor-pointer">
                 Batal
               </button>
             </div>
@@ -579,21 +605,55 @@ export default function DraftDetailModal({ draft, equipmentCatalog, onClose, onA
           {mode === "reject" && (
             <div className="space-y-2">
               <button
-                type="submit"
-                form="reject-draft-form"
+                type="button"
                 disabled={isBusy || !rejectReason.trim()}
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[#D83333] hover:bg-[#B82929] text-white py-3 text-xs font-bold cursor-pointer disabled:bg-[#D5D7CF] disabled:text-[#666960]"
+                onClick={() => submitReject(true)}
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[#374521] hover:bg-[#2B3719] text-white py-3 text-xs font-bold cursor-pointer disabled:bg-[#D5D7CF] disabled:text-[#666960]"
               >
-                <XCircleIcon className="w-4 h-4" />
-                <span>Tolak draf</span>
+                <RefreshIcon className="w-4 h-4" />
+                <span>Tolak dan hitung ulang</span>
               </button>
-              <button type="button" onClick={() => setMode("review")} className="w-full rounded-full bg-[#E8E7C4] hover:bg-[#DDDCAB] text-[#374521] py-2.5 text-xs font-bold cursor-pointer">
+              <button type="button" disabled={isBusy || !rejectReason.trim()} onClick={() => submitReject(false)} className="w-full rounded-full bg-[#E8E7C4] py-2.5 text-xs font-bold text-[#374521] disabled:opacity-60">
+                Tolak tanpa hitung ulang
+              </button>
+              <button type="button" onClick={() => (routePage ? onClose() : setMode("review"))} className="w-full rounded-full bg-[#E8E7C4] hover:bg-[#DDDCAB] text-[#374521] py-2.5 text-xs font-bold cursor-pointer">
                 Batal
               </button>
             </div>
           )}
         </div>
       </div>
+      <Modal
+        open={confirmApproval}
+        title={approvalTitle}
+        description={approvalDescription}
+        confirmLabel={isRental ? "Ya, setujui sewa" : "Ya, kunci"}
+        cancelLabel={isRental ? "Kembali ke draf sewa" : "Batal"}
+        onClose={() => setConfirmApproval(false)}
+        onConfirm={() => {
+          setConfirmApproval(false);
+          onApprove(draft.id, note.trim());
+        }}
+      >
+        {isRental ? (
+          <div className="rounded-2xl bg-[#F4F2D3] p-3 text-xs leading-relaxed text-[#374521]">
+            <p className="font-bold">{draft.title}</p>
+            <p className="mt-1">
+              Jadwal: {formatShortDate(draft.inputs?.startDate)} · {draft.inputs?.durationDays || 1} hari
+            </p>
+            <p className="mt-1">Total biaya: {formatIdr(draft.calculation.totalCostIdr)}</p>
+            <p className="mt-1">Persetujuan dan konfirmasi penyedia akan dicatat pada riwayat.</p>
+          </div>
+        ) : (
+          <div className="rounded-2xl bg-[#F4F2D3] p-3 text-xs leading-relaxed text-[#374521]">
+            <p className="font-bold">{draft.inputs?.commodity || draft.title}</p>
+            <p className="mt-1">Target pembeli: {formatIdr(draft.targetBuyerPricePerKg ?? draft.calculation.targetPricePerKg)}/kg</p>
+            <p className="mt-1">Draf #{draft.id} · setelah dikunci, keputusan tercatat sebagai persetujuan manusia.</p>
+          </div>
+        )}
+      </Modal>
     </div>
   );
+
+  return routePage ? modalContent : createPortal(modalContent, document.body);
 }

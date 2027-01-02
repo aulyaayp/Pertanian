@@ -8,6 +8,7 @@ import { DRAFT_STATUS_META, formatIdr, formatShortDate } from "../utils/formatte
 import { fetchHistory, submitPricingDecision } from "../services/api.js";
 
 function mapHistoryItem(item) {
+  if (item.calculation && item.inputs) return item;
   const decision = String(item.decision || "PENDING").toUpperCase();
   const status = ["APPROVED", "LOCKED"].includes(decision) ? "approved" : decision === "REJECTED" ? "rejected" : "pending_approval";
   const track = item.track === "B" || item.route === "B" ? "B" : "A";
@@ -71,18 +72,40 @@ const STATUS_FILTERS = [
  * mengikuti `06 · Draf dan Persetujuan.png` dan `11 · Panduan Desain.png`.
  * Seluruh props, state filter, dan handler dipertahankan.
  */
-export default function ApprovalPage({ equipmentCatalog, onCopyText, isBusy = false, onBack }) {
+export default function ApprovalPage({
+  draftRecords = null,
+  equipmentCatalog,
+  onCopyText,
+  onApproveDraft,
+  onRejectDraft,
+  onReviseDraft,
+  onRequeueDraft,
+  onMarkSent: onMarkSentDraft,
+  onNavigate,
+  isBusy = false,
+  onBack,
+  initialDraftId = null,
+  initialMode = "review",
+  initialStatusFilter = "pending_approval",
+  initialTrackFilter = "all",
+  autoOpenTrack = null,
+  autoOpenStatus = null,
+  routeTitle = null,
+}) {
   const [historyRows, setHistoryRows] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!draftRecords);
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
   const [savingId, setSavingId] = useState(null);
-  const [statusFilter, setStatusFilter] = useState("pending_approval");
-  const [trackFilter, setTrackFilter] = useState("all");
-  const [activeDraftId, setActiveDraftId] = useState(null);
-  const drafts = useMemo(() => historyRows.map(mapHistoryItem), [historyRows]);
+  const [statusFilter, setStatusFilter] = useState(initialStatusFilter);
+  const [trackFilter, setTrackFilter] = useState(initialTrackFilter);
+  const [activeDraftId, setActiveDraftId] = useState(initialDraftId ? String(initialDraftId) : null);
+  const draftRows = draftRecords || historyRows;
+  const drafts = useMemo(() => draftRows.map(mapHistoryItem), [draftRows]);
+  const isLoading = draftRecords ? false : loading;
 
   useEffect(() => {
+    if (draftRecords) return undefined;
     let isMounted = true;
     fetchHistory()
       .then((items) => {
@@ -97,7 +120,7 @@ export default function ApprovalPage({ equipmentCatalog, onCopyText, isBusy = fa
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [draftRecords]);
 
   const saveDecision = async (id, decision, revisedPricePerKg) => {
     setSavingId(String(id));
@@ -108,18 +131,62 @@ export default function ApprovalPage({ equipmentCatalog, onCopyText, isBusy = fa
       const updated = await submitPricingDecision({ id, decision, revisedPricePerKg: priceToKeep });
       setHistoryRows((rows) => rows.map((row) => (String(row.id) === String(id) ? { ...row, ...updated } : row)));
       setActiveDraftId(null);
+      return true;
     } catch (error) {
       setActionError(error?.message || "Keputusan gagal disimpan.");
+      return false;
     } finally {
       setSavingId(null);
     }
   };
 
-  const handleApprove = (id) => saveDecision(id, "APPROVED");
-  const handleReject = (id) => saveDecision(id, "REJECTED");
-  const handleRequeue = (id) => saveDecision(id, "PENDING");
-  const handleRevise = (id, updatedInputs) => saveDecision(id, "PENDING", Number(updatedInputs.referencePricePerKg) || undefined);
+  const runDraftAction = async (id, action, afterSave) => {
+    setSavingId(String(id));
+    setActionError("");
+    try {
+      await action();
+      afterSave?.();
+      return true;
+    } catch (error) {
+      setActionError(error?.message || "Keputusan gagal disimpan.");
+      return false;
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const handleApprove = async (id, note) => {
+    if (!onApproveDraft) return saveDecision(id, "APPROVED");
+    await runDraftAction(id, () => onApproveDraft(id, note));
+  };
+
+  const handleReject = async (id, reason, { recalculate = false } = {}) => {
+    const draft = drafts.find((item) => item.id === String(id));
+    if (!onRejectDraft) return saveDecision(id, "REJECTED");
+    await runDraftAction(
+      id,
+      () => onRejectDraft(id, reason),
+      () => {
+        onNavigate?.(recalculate ? (draft?.track === "B" ? "/sewa" : "/jual") : "/draf", recalculate ? {} : { initialStatusFilter: "all" });
+      },
+    );
+  };
+
+  const handleRequeue = (id) => (onRequeueDraft ? runDraftAction(id, () => onRequeueDraft(id)) : saveDecision(id, "PENDING"));
+
+  const handleRevise = async (id, updatedInputs, note) => {
+    if (!onReviseDraft) return saveDecision(id, "PENDING", Number(updatedInputs.referencePricePerKg) || undefined);
+    await runDraftAction(
+      id,
+      () => onReviseDraft(id, updatedInputs, note),
+      () => onNavigate?.(`/draf/${encodeURIComponent(id)}`),
+    );
+  };
+
   const handleMarkSent = async (id) => {
+    if (onMarkSentDraft) {
+      return runDraftAction(id, () => onMarkSentDraft(id, drafts.find((item) => item.id === String(id))?.matchedEntity?.name || "penerima"));
+    }
     const exists = historyRows.some((row) => String(row.id) === String(id));
     if (!exists) throw new Error("Rencana tidak ditemukan di riwayat pricing.");
     setHistoryRows((rows) => rows.map((row) => (String(row.id) === String(id) ? { ...row, messageSent: true } : row)));
@@ -143,7 +210,38 @@ export default function ApprovalPage({ equipmentCatalog, onCopyText, isBusy = fa
     [drafts, statusFilter, trackFilter],
   );
 
-  const activeDraft = useMemo(() => drafts.find((d) => d.id === activeDraftId) || null, [drafts, activeDraftId]);
+  const autoDraft = routeTitle && autoOpenTrack ? drafts.find((draft) => draft.track === autoOpenTrack && (!autoOpenStatus || draft.status === autoOpenStatus)) : null;
+  const activeDraft = useMemo(() => drafts.find((d) => d.id === activeDraftId) || (activeDraftId ? null : autoDraft) || null, [drafts, activeDraftId, autoDraft]);
+
+  if (routeTitle) {
+    if (isLoading)
+      return (
+        <div role="status" className="p-4 text-xs text-[#6B6E5C]">
+          Memuat draf...
+        </div>
+      );
+    if (!activeDraft) {
+      return <StateFeedback compact variant="search" title="Draf tidak ditemukan" description="Draf belum tersedia pada data contoh atau riwayat." primaryLabel="Kembali" onPrimary={onBack} />;
+    }
+    return (
+      <DraftDetailModal
+        draft={activeDraft}
+        equipmentCatalog={equipmentCatalog}
+        onClose={onBack}
+        onApprove={handleApprove}
+        onReject={handleReject}
+        onRevise={handleRevise}
+        onRequeue={handleRequeue}
+        onMarkSent={handleMarkSent}
+        onCopyText={onCopyText}
+        onNavigate={onNavigate}
+        isBusy={isBusy || savingId !== null}
+        initialMode={initialMode}
+        routePage
+        routeTitle={routeTitle}
+      />
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -151,19 +249,27 @@ export default function ApprovalPage({ equipmentCatalog, onCopyText, isBusy = fa
       <div className={onBack ? "pt-0.5 flex items-center gap-3" : "pt-0.5 space-y-1"}>
         {onBack && <BackButton onClick={onBack} label="Kembali ke halaman sebelumnya" />}
         <div className="min-w-0 space-y-1">
-          <h2 className="text-[24px] font-bold tracking-tight text-[#141414] leading-tight">Daftar Draf</h2>
+          <h2 className="text-title font-bold tracking-tight text-[#141414] leading-tight">Daftar Draf</h2>
           <p className="text-xs text-[#6B6E5C]">Tinjau rekomendasi agen AI sebelum rencana dikunci</p>
         </div>
       </div>
 
-      {loading && (
+      {isLoading && (
         <div role="status" className="rounded-2xl border border-[#ECECD9] bg-white p-3 text-xs text-[#6B6E5C]">
           Memuat daftar pricing dari database...
         </div>
       )}
-      {!loading && loadError && (
+      {!isLoading && loadError && (
         <div role="alert" className="rounded-2xl border border-[#F1C7C7] bg-[#FDE8E8] p-3 text-xs text-[#9F2525]">
           {loadError}
+        </div>
+      )}
+      {!isLoading && !loadError && initialDraftId && !activeDraft && (
+        <div role="status" className="rounded-2xl border border-[#E2E2D4] bg-[#F4F2D3] p-3 text-xs text-[#6B6E5C]">
+          Draf #{initialDraftId} tidak ditemukan pada riwayat server. Muat daftar untuk memilih draf yang tersedia.
+          <button type="button" onClick={() => setActiveDraftId(null)} className="ml-1 font-bold text-[#374521] underline">
+            Lihat daftar draf
+          </button>
         </div>
       )}
       {actionError && (
@@ -228,7 +334,7 @@ export default function ApprovalPage({ equipmentCatalog, onCopyText, isBusy = fa
       </div>
 
       {/* Daftar kartu draf gaya Figma */}
-      {loading || loadError ? null : filtered.length === 0 ? (
+      {isLoading || loadError ? null : filtered.length === 0 ? (
         <StateFeedback
           compact
           variant="search"
@@ -307,6 +413,7 @@ export default function ApprovalPage({ equipmentCatalog, onCopyText, isBusy = fa
           onMarkSent={handleMarkSent}
           onCopyText={onCopyText}
           isBusy={isBusy || savingId !== null}
+          initialMode={initialMode}
         />
       )}
     </div>

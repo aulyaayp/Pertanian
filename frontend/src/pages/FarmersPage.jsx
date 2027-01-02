@@ -16,14 +16,39 @@ const COMMODITY_OPTIONS = ["Padi Gabah Kering Giling", "Biji Kakao Fermentasi", 
  * dan `09 · Error dan Kondisi.png` (empty state ilustrasi bundar).
  * Seluruh props, state, dan handler bisnis dipertahankan.
  */
-export default function FarmersPage({ farmers, onCreateFarmer, onUpdateFarmer, onSaveLandBlock, onStartTrack, onSubpageChange, isSaving = false }) {
+export default function FarmersPage({
+  farmers,
+  onCreateFarmer,
+  onUpdateFarmer,
+  onSaveLandBlock,
+  onStartTrack,
+  onSubpageChange,
+  onNavigate,
+  onBackFromRoute,
+  openRegistration = false,
+  initialFarmerId = null,
+  initialBlockId = null,
+  initialProfileScreen = "profile",
+  isSaving = false,
+}) {
+  const initialFarmer = farmers.find((farmer) => String(farmer.id) === String(initialFarmerId));
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [selectedFarmerId, setSelectedFarmerId] = useState(null);
-  const [profileScreen, setProfileScreen] = useState("profile");
-  const [editingBlockId, setEditingBlockId] = useState(null);
-  const [editForm, setEditForm] = useState(null);
-  const [showAddForm, setShowAddForm] = useState(false);
+  const [selectedFarmerId, setSelectedFarmerId] = useState(initialFarmer?.id || null);
+  const [profileScreen, setProfileScreen] = useState(initialProfileScreen || "profile");
+  const [editingBlockId, setEditingBlockId] = useState(initialProfileScreen === "land-block" ? initialBlockId : null);
+  const [editForm, setEditForm] = useState(() =>
+    initialProfileScreen === "edit" && initialFarmer
+      ? {
+          name: initialFarmer.name,
+          phone: initialFarmer.phone,
+          region: initialFarmer.region,
+          membershipStatus: initialFarmer.membershipStatus,
+          dataConsent: initialFarmer.dataConsent,
+        }
+      : null,
+  );
+  const [showAddForm, setShowAddForm] = useState(openRegistration);
   const [form, setForm] = useState({
     name: "",
     phone: "",
@@ -57,21 +82,23 @@ export default function FarmersPage({ farmers, onCreateFarmer, onUpdateFarmer, o
     setEditingBlockId(null);
   };
 
+  const closeRegistrationForm = () => {
+    setShowAddForm(false);
+    onSubpageChange?.(false);
+  };
+
   const saveFarmerChanges = async (event) => {
     event.preventDefault();
     const saved = await onUpdateFarmer(selectedFarmer.id, editForm);
     if (saved) {
-      setProfileScreen("profile");
-      onSubpageChange?.(false);
+      onNavigate(`/petani/${encodeURIComponent(selectedFarmer.id)}`, { replaceCurrent: true });
     }
   };
 
   const saveBlockChanges = async (block) => {
     const saved = await onSaveLandBlock(selectedFarmer.id, block);
     if (saved) {
-      setProfileScreen("profile");
-      setEditingBlockId(null);
-      onSubpageChange?.(false);
+      onNavigate(`/petani/${encodeURIComponent(selectedFarmer.id)}`, { replaceCurrent: true });
     }
   };
 
@@ -81,7 +108,7 @@ export default function FarmersPage({ farmers, onCreateFarmer, onUpdateFarmer, o
     const created = await onCreateFarmer(form);
     if (created) {
       setShowAddForm(false);
-      setSelectedFarmerId(created.id);
+      onNavigate(`/petani/${encodeURIComponent(created.id)}`, { replaceCurrent: true, farmerRecord: created });
       setForm({
         name: "",
         phone: "",
@@ -99,19 +126,7 @@ export default function FarmersPage({ farmers, onCreateFarmer, onUpdateFarmer, o
 
   if (selectedFarmer) {
     if (profileScreen === "edit") {
-      return (
-        <FarmerEditPage
-          farmer={selectedFarmer}
-          form={editForm}
-          setForm={setEditForm}
-          onBack={() => {
-            setProfileScreen("profile");
-            onSubpageChange?.(false);
-          }}
-          onSave={saveFarmerChanges}
-          isSaving={isSaving}
-        />
-      );
+      return <FarmerEditPage farmer={selectedFarmer} form={editForm} setForm={setEditForm} onBack={onBackFromRoute || (() => onNavigate(`/petani/${encodeURIComponent(selectedFarmer.id)}`))} onSave={saveFarmerChanges} isSaving={isSaving} />;
     }
     if (profileScreen === "land-block") {
       const block = selectedFarmer.landBlocks.find((item) => item.id === editingBlockId) || null;
@@ -120,10 +135,7 @@ export default function FarmersPage({ farmers, onCreateFarmer, onUpdateFarmer, o
           key={editingBlockId || "new-land-block"}
           farmer={selectedFarmer}
           block={block}
-          onBack={() => {
-            setProfileScreen("profile");
-            onSubpageChange?.(false);
-          }}
+          onBack={onBackFromRoute || (() => onNavigate(`/petani/${encodeURIComponent(selectedFarmer.id)}`))}
           onSave={saveBlockChanges}
           onAddBlock={() => {
             setEditingBlockId(null);
@@ -136,35 +148,21 @@ export default function FarmersPage({ farmers, onCreateFarmer, onUpdateFarmer, o
     return (
       <FarmerProfilePage
         farmer={selectedFarmer}
-        onBack={closeProfile}
+        onBack={onBackFromRoute || closeProfile}
         onStartTrack={onStartTrack}
         onEdit={() => {
-          setEditForm({
-            name: selectedFarmer.name,
-            phone: selectedFarmer.phone,
-            region: selectedFarmer.region,
-            membershipStatus: selectedFarmer.membershipStatus,
-            dataConsent: selectedFarmer.dataConsent,
-          });
-          setProfileScreen("edit");
-          onSubpageChange?.(true);
+          onNavigate(`/petani/${encodeURIComponent(selectedFarmer.id)}/ubah`);
         }}
-        onEditBlock={(blockId) => {
-          setEditingBlockId(blockId);
-          setProfileScreen("land-block");
-          onSubpageChange?.(true);
-        }}
+        onEditBlock={(blockId) => onNavigate(`/petani/${encodeURIComponent(selectedFarmer.id)}/blok`, { blockId })}
         onAddBlock={() => {
-          setEditingBlockId(null);
-          setProfileScreen("land-block");
-          onSubpageChange?.(true);
+          onNavigate(`/petani/${encodeURIComponent(selectedFarmer.id)}/blok`, { blockId: null });
         }}
       />
     );
   }
 
   if (showAddForm) {
-    return <FarmerRegistrationPage form={form} setForm={setForm} onBack={() => setShowAddForm(false)} onSubmit={handleSubmit} isSaving={isSaving} commodityOptions={COMMODITY_OPTIONS} />;
+    return <FarmerRegistrationPage form={form} setForm={setForm} onBack={onBackFromRoute || closeRegistrationForm} onSubmit={handleSubmit} isSaving={isSaving} commodityOptions={COMMODITY_OPTIONS} />;
   }
 
   return (
@@ -172,7 +170,7 @@ export default function FarmersPage({ farmers, onCreateFarmer, onUpdateFarmer, o
       {/* Header gaya `03 · Petani dan Lahan.png` */}
       <div className="pt-0.5 space-y-3">
         <div>
-          <h2 className="text-[24px] font-bold tracking-tight text-[#141414] leading-tight">Petani dan Lahan</h2>
+          <h2 className="text-title font-bold tracking-tight text-[#141414] leading-tight">Petani dan Lahan</h2>
           <p className="text-xs text-[#6B6E5C] mt-0.5">{farmers.length} petani terdaftar · cari, daftarkan, atau pilih jalur</p>
         </div>
 
@@ -216,7 +214,7 @@ export default function FarmersPage({ farmers, onCreateFarmer, onUpdateFarmer, o
           primaryLabel="Daftarkan petani"
           onPrimary={() => {
             setForm((prev) => ({ ...prev, name: query.trim() }));
-            setShowAddForm(true);
+            onNavigate("/petani/baru");
           }}
           secondaryLabel={farmers.length > 0 ? "Hapus pencarian" : undefined}
           onSecondary={
@@ -237,7 +235,7 @@ export default function FarmersPage({ farmers, onCreateFarmer, onUpdateFarmer, o
               <button
                 key={farmer.id}
                 type="button"
-                onClick={() => setSelectedFarmerId(farmer.id)}
+                onClick={() => onNavigate(`/petani/${encodeURIComponent(farmer.id)}`)}
                 className="w-full bg-white rounded-2xl border border-[#ECECD9] px-3.5 py-3 text-left shadow-[0_2px_10px_rgba(55,69,33,0.04)] hover:border-[#AAA35D] transition cursor-pointer flex items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-3 min-w-0">
@@ -258,7 +256,7 @@ export default function FarmersPage({ farmers, onCreateFarmer, onUpdateFarmer, o
           {/* CTA bawah "+ Daftarkan petani baru" */}
           <button
             type="button"
-            onClick={() => setShowAddForm(true)}
+            onClick={() => onNavigate("/petani/baru")}
             className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#374521] hover:bg-[#2B3719] text-white py-3.5 text-sm font-semibold shadow-sm cursor-pointer mt-2"
           >
             <PlusIcon className="w-4 h-4" />
@@ -437,7 +435,7 @@ export default function FarmersPage({ farmers, onCreateFarmer, onUpdateFarmer, o
                 </svg>
               </button>
               <div>
-                <h3 className="text-[18px] font-bold text-[#141414] leading-tight">Daftar Petani Baru</h3>
+                <h3 className="text-subtitle font-bold text-[#141414] leading-tight">Daftar Petani Baru</h3>
                 <p className="text-[11px] text-[#6B6E5C]">Identitas, blok lahan awal & persetujuan data</p>
               </div>
             </div>

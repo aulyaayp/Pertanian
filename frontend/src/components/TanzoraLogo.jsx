@@ -5,7 +5,7 @@ import logoAsset from "../assets/logo.png";
  * Warna: Hijau tua #374521, Hijau sage #AAA35D.
  */
 export default function TanzoraLogo({ size = "md", showSubtitle = false, className = "" }) {
-  const dimensions = size === "lg" ? { width: 196, subClass: "text-[10px]" } : size === "sm" ? { width: 108, subClass: "text-[8px]" } : { width: 140, subClass: "text-[9px]" };
+  const dimensions = size === "splash" ? { width: 355, subClass: "text-[10px]" } : size === "lg" ? { width: 196, subClass: "text-[10px]" } : size === "sm" ? { width: 108, subClass: "text-[8px]" } : { width: 140, subClass: "text-[9px]" };
 
   return (
     <div className={`inline-flex flex-col items-start select-none ${className}`}>

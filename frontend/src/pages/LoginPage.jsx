@@ -1,216 +1,231 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import FarmIllustration from "../components/FarmIllustration.jsx";
 import TanzoraLogo from "../components/TanzoraLogo.jsx";
-import { registerUser } from "../services/api.js";
+import Input from "../components/Input.jsx";
 
-/**
- * Halaman Login Pengurus & Admin mengikuti `01 · Akses dan Akun.png`
- * dan `11 · Panduan Desain.png`.
- * Seluruh state, handler, dan props bisnis dipertahankan.
- */
-export default function LoginPage({ onLogin, isSubmitting = false }) {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [screen, setScreen] = useState("login");
-  const [authError, setAuthError] = useState("");
-  const [registerError, setRegisterError] = useState("");
-  const [isRegistering, setIsRegistering] = useState(false);
-  const [registerForm, setRegisterForm] = useState({
-    fullName: "",
-    username: "",
-    email: "",
-    phone: "",
-    password: "",
-    confirmPassword: "",
-  });
+const outerClass = "min-h-dvh w-full overflow-x-hidden bg-[#ECEFD9] text-[#141414] antialiased";
+const shellClass = "mx-auto flex min-h-dvh w-full max-w-107.5 flex-col overflow-x-hidden bg-[#F9F9F1] pt-[env(safe-area-inset-top)] sm:border-x sm:border-[#DDE0C7] sm:shadow-xl sm:shadow-[#374521]/10";
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setAuthError("");
-    try {
-      const normalizedEmail = email.trim();
-      await onLogin({ email: normalizedEmail, password });
-    } catch (error) {
-      setAuthError(error?.message || "Username atau kata sandi salah. Coba periksa kembali.");
-    }
-  };
+function AuthField({ id, label, value, onChange, type = "text", placeholder, hint, error = false, autoComplete }) {
+  return (
+    <div>
+      <div className={`rounded-[14px] border bg-white px-3.5 py-2.5 shadow-[0_4px_14px_rgba(55,69,33,0.07)] ${error ? "border-[#D83333]" : "border-transparent"}`}>
+        <label htmlFor={id} className="block text-[10px] text-[#6B7565]">
+          {label}
+        </label>
+        <input
+          id={id}
+          type={type}
+          autoComplete={autoComplete}
+          required
+          value={value}
+          placeholder={placeholder}
+          aria-describedby={hint ? `${id}-hint` : undefined}
+          onChange={onChange}
+          className="w-full bg-transparent pt-0.5 text-[13px] font-medium text-[#1C2B1D] placeholder:text-[#8A9183] focus:outline-none"
+        />
+      </div>
+      {hint && (
+        <p id={`${id}-hint`} className="px-3.5 pt-1.5 text-[10px] text-[#6B7565]">
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
 
-  const handleRegisterSubmit = async (e) => {
-    e.preventDefault();
-    const normalizedEmail = registerForm.email.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-      setRegisterError("Format email belum valid.");
-      return;
-    }
-    if (registerForm.password !== registerForm.confirmPassword) {
-      setRegisterError("Kata sandi dan konfirmasi belum sama.");
-      return;
-    }
-    setRegisterError("");
-    setIsRegistering(true);
-    try {
-      await registerUser({
-        namaLengkap: registerForm.fullName.trim(),
-        username: registerForm.username.trim(),
-        email: normalizedEmail,
-        noHp: registerForm.phone.trim(),
-        password: registerForm.password,
-      });
-      setScreen("pending");
-    } catch (error) {
-      setRegisterError(error?.message || "Pendaftaran gagal. Silakan coba kembali.");
-    } finally {
-      setIsRegistering(false);
-    }
-  };
+function SplashPage({ onNavigate }) {
+  const navigateRef = useRef(onNavigate);
+
+  useEffect(() => {
+    navigateRef.current = onNavigate;
+  }, [onNavigate]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => navigateRef.current("/login", { replace: true }), 1500);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   return (
-    <div className={`min-h-dvh w-full overflow-x-hidden bg-[#ECEFD9] text-[#141414] antialiased ${screen === "register" ? "pb-0" : "pb-[max(env(safe-area-inset-bottom),1rem)]"}`}>
-      <div
-        className={`w-full max-w-md mx-auto min-h-dvh overflow-x-hidden flex flex-col bg-[#F9F9F1] pt-[env(safe-area-inset-top)] ${screen === "register" ? "pb-0" : "pb-[max(env(safe-area-inset-bottom),1rem)]"} sm:border-x sm:border-[#DDE0C7] sm:shadow-xl sm:shadow-[#374521]/10`}
-      >
-        {screen === "login" && (
-          <>
-            <FarmIllustration variant="hero" />
-            <div className="relative z-10 -mt-7 flex-1 rounded-t-[28px] bg-[#F9F9F1] px-7 pt-7 pb-7 flex flex-col shadow-[0_-8px_24px_rgba(55,69,33,0.06)]">
-              <TanzoraLogo size="md" />
-              <p className="text-sm text-[#6B6E5C] mt-2 mb-5">Masuk dengan email akun Anda</p>
-
-              <form onSubmit={handleSubmit} className="space-y-3">
-                {authError && (
-                  <div role="alert" className="rounded-xl border border-red-500 bg-[#FFF1F0] px-3.5 py-2.5 text-[11px] leading-relaxed text-red-600">
-                    {authError}
-                  </div>
-                )}
-                <div className={`rounded-2xl border bg-white px-3.5 py-2.5 shadow-[0_4px_14px_rgba(55,69,33,0.07)] transition focus-within:border-[#AAA35D] ${authError ? "border-red-500" : "border-transparent"}`}>
-                  <label htmlFor="login-email" className="block text-[10px] text-[#7D8573]">
-                    Email
-                  </label>
-                  <input
-                    id="login-email"
-                    type="email"
-                    autoComplete="email"
-                    required
-                    value={email}
-                    placeholder="nama@gmail.com"
-                    onChange={(e) => {
-                      setEmail(e.target.value);
-                      setAuthError("");
-                    }}
-                    className="w-full bg-transparent pt-0.5 text-sm font-medium text-[#141414] focus:outline-none"
-                  />
-                </div>
-
-                <div className={`rounded-2xl border bg-white px-3.5 py-2.5 shadow-[0_4px_14px_rgba(55,69,33,0.07)] transition focus-within:border-[#AAA35D] ${authError ? "border-red-500" : "border-transparent"}`}>
-                  <label htmlFor="login-password" className="block text-[10px] text-[#7D8573]">
-                    Kata sandi
-                  </label>
-                  <input
-                    id="login-password"
-                    type="password"
-                    autoComplete="current-password"
-                    required
-                    value={password}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      setAuthError("");
-                    }}
-                    className="w-full bg-transparent pt-0.5 text-sm font-medium text-[#141414] focus:outline-none"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="w-full rounded-full bg-[#374521] hover:bg-[#2B3719] active:bg-[#232D14] text-white py-3.5 px-4 text-sm font-semibold shadow-sm transition disabled:bg-[#D5D7CF] disabled:text-[#666960] cursor-pointer mt-5"
-                >
-                  {isSubmitting ? "Memeriksa akses..." : "Masuk"}
-                </button>
-              </form>
-
-              <div className="mt-5 space-y-3 text-xs">
-                <p className="text-[#526044]">Lupa kata sandi? Hubungi admin koperasi.</p>
-                <button type="button" onClick={() => setScreen("register")} className="font-bold text-[#374521] hover:underline cursor-pointer">
-                  Belum punya akun? Daftar
-                </button>
-              </div>
-            </div>
-          </>
-        )}
-
-        {screen === "register" && (
-          <>
-            <div className="flex-1 px-5 pt-4 pb-6 flex flex-col">
-              <div className="mb-6">
-                <h1 className="text-[20px] font-bold tracking-tight text-[#374521]">Daftar Akun</h1>
-                <p className="text-[11px] text-[#6B6E5C] mt-1">Akun baru aktif setelah disetujui Admin koperasi.</p>
-              </div>
-
-              <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
-                {[
-                  { key: "fullName", label: "Nama lengkap", placeholder: "Nama sesuai identitas", type: "text", autoComplete: "name" },
-                  { key: "username", label: "Username", placeholder: "Contoh: budi.pengurus", type: "text", autoComplete: "username" },
-                  { key: "email", label: "Email", placeholder: "nama@koperasi.id", type: "email", autoComplete: "email" },
-                  { key: "phone", label: "Nomor HP", placeholder: "08xx-xxxx-xxxx", type: "tel", autoComplete: "tel" },
-                  { key: "password", label: "Kata sandi", placeholder: "Minimal 8 karakter", type: "password", autoComplete: "new-password" },
-                  { key: "confirmPassword", label: "Ulangi kata sandi", placeholder: "Ketik ulang kata sandi", type: "password", autoComplete: "new-password" },
-                ].map((field) => (
-                  <div key={field.key}>
-                    <label htmlFor={`register-${field.key}`} className="block text-[11px] font-medium text-[#141414] mb-1">
-                      {field.label}
-                    </label>
-                    <input
-                      id={`register-${field.key}`}
-                      type={field.type}
-                      autoComplete={field.autoComplete}
-                      required
-                      minLength={field.key === "password" || field.key === "confirmPassword" ? 8 : undefined}
-                      value={registerForm[field.key]}
-                      onChange={(e) => {
-                        setRegisterForm({ ...registerForm, [field.key]: e.target.value });
-                        setRegisterError("");
-                      }}
-                      placeholder={field.placeholder}
-                      className="w-full h-10 rounded-lg border border-[#C9D1BF] bg-white px-3 text-xs text-[#141414] placeholder:text-[#7D8573] focus:border-[#647747] focus:outline-none focus:ring-2 focus:ring-[#647747]/10"
-                    />
-                  </div>
-                ))}
-
-                {registerError && (
-                  <p role="alert" className="text-[11px] text-red-600">
-                    {registerError}
-                  </p>
-                )}
-
-                <button type="submit" disabled={isRegistering} className="w-full rounded-lg bg-[#374521] hover:bg-[#2B3719] text-white py-3 text-sm font-semibold transition cursor-pointer mt-4 disabled:opacity-60">
-                  {isRegistering ? "Mengirim pendaftaran..." : "Daftar"}
-                </button>
-              </form>
-
-              <button type="button" onClick={() => setScreen("login")} className="self-start mt-3 text-xs font-bold text-[#374521] hover:underline cursor-pointer">
-                Sudah punya akun? Masuk
-              </button>
-            </div>
-            <FarmIllustration variant="footer" className="mt-auto shrink-0" />
-          </>
-        )}
-
-        {screen === "pending" && (
-          <>
-            <div className="flex-1 px-5 pt-4 pb-6 flex flex-col">
-              <div>
-                <h1 className="text-[20px] font-bold tracking-tight text-[#374521]">Menunggu Persetujuan</h1>
-                <p className="text-[11px] text-[#6B6E5C] mt-1">Pendaftaran Anda sudah terkirim.</p>
-              </div>
-              <p className="mt-12 text-sm leading-relaxed text-[#141414]">Admin akan memeriksa data dan menentukan peran Anda. Anda baru bisa masuk setelah akun disetujui.</p>
-              <button type="button" onClick={() => setScreen("login")} className="w-full rounded-lg bg-[#374521] hover:bg-[#2B3719] text-white py-3 text-sm font-semibold transition cursor-pointer mt-12">
-                Kembali ke halaman masuk
-              </button>
-            </div>
-            <FarmIllustration variant="footer" />
-          </>
-        )}
+    <div className={`${outerClass} screen-transition`}>
+      <div className={`${shellClass} items-center justify-center px-4`}>
+        <TanzoraLogo size="splash" className="items-center [&_img]:max-w-full" />
+        <p className="mt-3 text-center text-body font-medium text-[#374521]">Tani Zona Rakyat Nusantara</p>
       </div>
     </div>
   );
+}
+
+function LoginForm({ onLogin, isSubmitting, loginError, onClearLoginError, onNavigate }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+
+  const submit = async (event) => {
+    event.preventDefault();
+    await onLogin({ email, password });
+  };
+
+  return (
+    <div className={`${outerClass} screen-transition`}>
+      <div className={`${shellClass} pb-[max(env(safe-area-inset-bottom),1rem)]`}>
+        <FarmIllustration variant="hero" className="w-full max-w-none flex-none self-stretch" />
+        <div className="relative z-10 -mt-7 flex flex-1 flex-col rounded-t-[28px] bg-[#F9F9F1] px-7 pb-7 pt-7 shadow-[0_-8px_24px_rgba(55,69,33,0.06)]">
+          <TanzoraLogo size="md" />
+          <p className="mb-5 mt-2 text-[13px] text-[#6B7565]">Masuk sebagai pengurus atau admin</p>
+          <form onSubmit={submit} className="space-y-3">
+            {loginError && (
+              <p role="alert" className="rounded-lg border border-[#D83333] bg-[#FDECEC] px-3.5 py-2 text-[11px] font-medium text-[#D83333]">
+                {loginError}
+              </p>
+            )}
+            <AuthField
+              id="login-email"
+              label="Email"
+              value={email}
+              placeholder="nama@gmail.com"
+              autoComplete="email"
+              error={Boolean(loginError)}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                onClearLoginError?.();
+              }}
+            />
+            <AuthField
+              id="login-password"
+              label="Kata sandi"
+              value={password}
+              placeholder="Kata sandi"
+              hint="Gunakan kata sandi minimal 8 karakter."
+              type="password"
+              autoComplete="current-password"
+              error={Boolean(loginError)}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                onClearLoginError?.();
+              }}
+            />
+            <button type="submit" disabled={isSubmitting} className="mt-5 min-h-13 w-full rounded-full bg-[#374521] px-4 py-3 text-[13px] font-semibold text-white transition hover:bg-[#2B3719] disabled:opacity-60">
+              {isSubmitting ? "Memeriksa akses..." : "Masuk"}
+            </button>
+          </form>
+          <p className="mt-5 text-caption font-medium text-[#5C7030]">Lupa kata sandi? Hubungi admin koperasi.</p>
+          <button type="button" onClick={() => onNavigate("/daftar")} className="mt-3 self-start text-[13px] font-bold text-[#374521] hover:underline">
+            Belum punya akun? Daftar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RegisterPage({ onNavigate, onRegister }) {
+  const [form, setForm] = useState({ name: "", email: "", phone: "", password: "", confirmPassword: "" });
+  const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const update = (key, value) => {
+    setForm((current) => ({ ...current, [key]: value }));
+    setError("");
+  };
+
+  const submit = async (event) => {
+    event.preventDefault();
+    const email = form.email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setError("Format email tidak valid.");
+    if (form.password.length < 8) return setError("Kata sandi minimal 8 karakter.");
+    if (form.password !== form.confirmPassword) return setError("Kata sandi dan konfirmasi belum sama.");
+
+    setIsSubmitting(true);
+    setError("");
+    try {
+      await onRegister({
+        namaLengkap: form.name.trim(),
+        email,
+        noHp: form.phone.trim(),
+        password: form.password,
+      });
+    } catch (registrationError) {
+      setError(registrationError.message || "Pendaftaran gagal. Silakan coba kembali.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const fields = [
+    { key: "name", label: "Nama lengkap", placeholder: "Nama sesuai identitas", type: "text", autoComplete: "name" },
+    { key: "email", label: "Email", placeholder: "nama@gmail.com", type: "email", autoComplete: "email" },
+    { key: "phone", label: "Nomor HP", placeholder: "08xx-xxxx-xxxx", type: "tel", autoComplete: "tel" },
+    { key: "password", label: "Kata sandi", placeholder: "Minimal 8 karakter", type: "password", autoComplete: "new-password" },
+    { key: "confirmPassword", label: "Ulangi kata sandi", placeholder: "Ketik ulang kata sandi", type: "password", autoComplete: "new-password" },
+  ];
+
+  return (
+    <div className={`${outerClass} screen-transition`}>
+      <div className={`${shellClass} px-5 pb-0`}>
+        <div className="flex-1 pt-4">
+          <h1 className="text-[20px] font-bold tracking-tight text-[#374521]">Daftar Akun</h1>
+          <p className="mt-1 text-[11px] text-[#6B7565]">Akun baru aktif setelah disetujui Admin koperasi.</p>
+          <form onSubmit={submit} className="mt-7 space-y-3.5">
+            {fields.map(({ key, label, placeholder, type, autoComplete }) => (
+              <Input
+                key={key}
+                id={`register-${key}`}
+                label={label}
+                type={type}
+                autoComplete={autoComplete}
+                required
+                minLength={key === "password" || key === "confirmPassword" ? 8 : undefined}
+                value={form[key]}
+                onChange={(event) => update(key, event.target.value)}
+                placeholder={placeholder}
+                className="space-y-1"
+                inputClassName="min-h-10 rounded-lg px-3 py-2 text-xs"
+              />
+            ))}
+            {error && (
+              <p role="alert" className="text-[11px] text-[#D83333]">
+                {error}
+              </p>
+            )}
+            <button type="submit" disabled={isSubmitting} className="mt-4 min-h-11 w-full rounded-lg bg-[#374521] py-3 text-[13px] font-semibold text-white transition hover:bg-[#2B3719] disabled:cursor-not-allowed disabled:opacity-60">
+              {isSubmitting ? "Mengirim pendaftaran..." : "Daftar"}
+            </button>
+          </form>
+          <button type="button" onClick={() => onNavigate("/login")} className="mt-3 text-left text-xs font-semibold text-[#374521] hover:underline">
+            Sudah punya akun? Masuk
+          </button>
+        </div>
+        <div className="-mx-5 mt-auto aspect-[2.4] w-[calc(100%+2.5rem)] shrink-0 overflow-hidden">
+          <FarmIllustration variant="footer" fitFrame />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PendingPage({ onNavigate, status = "PENDING" }) {
+  return (
+    <div className={`${outerClass} screen-transition`}>
+      <div className={`${shellClass} px-5 pb-0`}>
+        <div className="flex-1 pt-4">
+          <h1 className="text-[20px] font-bold tracking-tight text-[#374521]">Menunggu Persetujuan</h1>
+          <p className="mt-1 text-[11px] text-[#6B7565]">Pendaftaran Anda sudah terkirim dengan status {status}.</p>
+          <p className="mt-12 text-[13px] leading-relaxed text-[#141414]">Admin akan memeriksa data dan menentukan peran Anda. Anda baru bisa masuk setelah akun disetujui.</p>
+          <button type="button" onClick={() => onNavigate("/login")} className="mt-12 min-h-11 w-full rounded-lg bg-[#374521] py-3 text-[13px] font-semibold text-white transition hover:bg-[#2B3719]">
+            Kembali ke halaman masuk
+          </button>
+        </div>
+        <div className="-mx-5 mt-auto aspect-[2.4] w-[calc(100%+2.5rem)] shrink-0 overflow-hidden">
+          <FarmIllustration variant="footer" fitFrame />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function LoginPage({ route, onNavigate, onLogin, onRegister, registrationStatus, isSubmitting = false, loginError = "", onClearLoginError }) {
+  if (route === "/splash") return <SplashPage onNavigate={onNavigate} />;
+  if (route === "/daftar") return <RegisterPage onNavigate={onNavigate} onRegister={onRegister} />;
+  if (route === "/daftar/menunggu") return <PendingPage onNavigate={onNavigate} status={registrationStatus || "PENDING"} />;
+  return <LoginForm onLogin={onLogin} isSubmitting={isSubmitting} loginError={loginError} onClearLoginError={onClearLoginError} onNavigate={onNavigate} />;
 }

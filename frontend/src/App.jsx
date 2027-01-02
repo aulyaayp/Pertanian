@@ -3,39 +3,255 @@ import MobileFrame from "./components/MobileFrame.jsx";
 import BottomNav from "./components/BottomNav.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import DashboardPage from "./pages/DashboardPage.jsx";
+import SummaryPage from "./pages/SummaryPage.jsx";
 import FarmersPage from "./pages/FarmersPage.jsx";
 import TracksPage from "./pages/TracksPage.jsx";
 import ApprovalPage from "./pages/ApprovalPage.jsx";
 import AdminUsersPage from "./pages/AdminUsersPage.jsx";
 import AuditLogPage from "./pages/AuditLogPage.jsx";
 import { AccountPage, DirectoriesPage, InvoicesPage, MoreMenuPage, NewsPage, PricesPage, ReportsPage } from "./pages/ReferencePages.jsx";
-import { CheckCircleIcon, XCircleIcon } from "./components/Icons.jsx";
+import Toast from "./components/Toast.jsx";
+import { ConditionPage, ConfirmationConditionModal, LoadingStatePage, ValidationStatePage } from "./pages/ConditionPages.jsx";
 import {
-  createDraftTrackA,
   createDraftTrackB,
-  createFarmer,
+  createPricingRecommendation,
   decideDraft,
   fetchAppBootstrap,
   getSnapshot,
   loginUser,
   markMessageSent,
   refreshMarketData,
+  registerUser,
   reviseDraft,
-  saveFarmerLandBlock,
+  saveBuyerRequirements,
+  saveCooperativeRules,
   saveManualMarketPrice,
-  updateFarmer,
 } from "./services/api.js";
+import { changeMockPassword } from "./services/mockAuth.js";
+import { createMockFarmer, mockFarmers, saveMockLandBlock } from "./mock/farmers.js";
+
+const DEFAULT_DESTINATION = { tab: "dashboard", routeKey: "/", params: {}, hideBottomNav: false };
+const VALID_TABS = new Set(["dashboard", "summary", "farmers", "tracks", "approval", "admin-users", "audit", "prices", "more", "directories", "invoices", "reports", "account", "news"]);
+const SCREEN_DESTINATIONS = {
+  "1. Login": "/login",
+  "2. Beranda": "/",
+  "3. Petani dan Lahan": "/petani",
+  "4. Profil Petani": "/petani/:id",
+  "5. Daftar Petani Baru": "/petani/baru",
+  "6. Jual Panen - Input Lot": "/jual",
+  "7. Estimasi dan Pembeli": "/jual/estimasi",
+  "8. Sewa Alat": "/sewa",
+  "9. Persetujuan Draf": "/draf",
+  "10. Harga Pasar": "/harga",
+  "11. Lainnya": "/lainnya",
+  "12. Error Server 500": "/error/500",
+  "13. Tidak Ada Internet": "state: offline",
+  "14. Halaman Tidak Ditemukan": "*",
+  "15. Akses Ditolak": "/error/403",
+  "16. Sesi Berakhir": "state: sesi berakhir",
+  "17. Pencarian Kosong": "state: kosong",
+  "18. Gagal Tarik Harga": "state: gagal harga",
+  "19. Berhasil": "/sukses",
+  "20. Login Gagal": "/login",
+  "21. Validasi Form": "state: validasi",
+  "22. Memuat Data": "state: loading",
+  "23. Dialog Konfirmasi": "modal",
+  "25. Blok Lahan": "/petani/:id/blok",
+  "26. Ubah Data Petani": "/petani/:id/ubah",
+  "27. Draf Penawaran dan Pesan": "/jual/draf-pesan",
+  "28. Draf Sewa Alat": "/sewa/draf",
+  "29. Daftar Draf": "/draf",
+  "30. Ubah Draf": "/draf/:id/ubah",
+  "31. Tolak Draf": "/draf/:id/tolak",
+  "32. Rencana Terkunci": "/draf/terkunci",
+  "33. Input Harga Manual": "/harga/input",
+  "34. Daftar Pembeli": "/pembeli",
+  "35. Kebutuhan Pembeli": "/pembeli/:id",
+  "36. Penyedia dan Alat": "/alat",
+  "37. Jadwal Alat": "/alat/:id/jadwal",
+  "38. Audit Log": "/laporan/audit",
+  "39. Laporan": "/laporan",
+  "40. Akun dan Hak Akses": "/admin/akun",
+  "41. Master Data dan Fee": "/admin/master",
+  "42. Akun Saya": "/akun",
+  "47. Daftar Akun": "/daftar",
+  "48. Menunggu Persetujuan": "/daftar/menunggu",
+  "49. Persetujuan Akun": "/admin/persetujuan-akun",
+  "50. Dashboard Ringkasan": "/ringkasan",
+  "51. Berita Pertanian": "/berita",
+  "52. Splash": "/splash",
+  "54. Daftar Invoice": "/invoice",
+  "55. Invoice Penjualan": "/invoice/:id/jual",
+  "56. Invoice Sewa Alat": "/invoice/:id/sewa",
+  "57. Nota Petani": "/invoice/:id/nota",
+};
+
+function resolveDestination(target, options = {}, { currentUser, data, farmers: farmerRecords = mockFarmers } = {}) {
+  if (target === "KEMBALI" || target === "back") return { action: "back" };
+
+  let destination = typeof target === "object" && target !== null ? target : {};
+  let value = typeof target === "string" ? target.trim() : destination.route || destination.path || destination.tab || "";
+  value = SCREEN_DESTINATIONS[value] || value;
+
+  const normalize = (tab, routeKey, params = {}, hideBottomNav = false) => ({
+    tab,
+    routeKey,
+    params: { ...params, ...Object.fromEntries(Object.entries(options).filter(([key]) => key !== "farmerRecord")), ...(destination.params || {}) },
+    hideBottomNav,
+  });
+
+  if (value === "farmer-create") return normalize("farmers", "/petani/baru", { view: "registration" }, true);
+  if (VALID_TABS.has(value)) {
+    if (!currentUser && value !== "login") return normalize("login", "/login", {}, true);
+    if (value === "admin-users" && !isAdmin(currentUser)) return normalize("forbidden", "/error/403", { requestedRoute: value }, true);
+    return normalize(value, `tab:${value}`);
+  }
+
+  const route = value.startsWith("/") ? value.replace(/\/+$/, "") || "/" : value;
+  if (value === "state: sesi berakhir") return normalize("expired", value, {}, true);
+  if (value === "state: validasi") return normalize("validation", value, {}, true);
+  if (value === "state: loading") return normalize("loading-state", value, {}, true);
+  if (value === "state: kosong") return normalize("empty", value, {}, true);
+  if (value === "state: gagal harga") return normalize("error", value, { errorKind: "market" }, true);
+  if (value === "/sukses") return normalize("success", value, {}, true);
+  if (route === "modal") return normalize("confirmation", "/modal", { showConfirmation: true }, true);
+  if (route === "/error/500") return normalize("error", route, { errorKind: "server" }, true);
+  if (route === "/error/403") return normalize("forbidden", route, {}, true);
+  if (route === "*") return normalize("not-found", route, { requestedRoute: route }, true);
+  const isPublicRoute = ["/splash", "/login", "/daftar", "/daftar/menunggu"].includes(route);
+  if (!currentUser && !isPublicRoute) return normalize("login", "/login", {}, true);
+  if (route === "/") return normalize("dashboard", route);
+  if (route === "/ringkasan") return normalize("summary", route, {}, true);
+  if (route === "/lainnya") return normalize("more", route);
+  if (["/login", "/daftar", "/daftar/menunggu", "/splash"].includes(route)) {
+    return normalize(currentUser ? "dashboard" : "login", route);
+  }
+  if (route === "/petani") return normalize("farmers", route);
+  if (route === "/petani/baru") return normalize("farmers", route, { view: "registration" }, true);
+  const farmerMatch = route.match(/^\/petani\/([^/]+)(?:\/(ubah|blok))?$/);
+  if (farmerMatch) {
+    let farmerId;
+    try {
+      farmerId = decodeURIComponent(farmerMatch[1]);
+    } catch {
+      return normalize("not-found", route, { requestedRoute: route }, true);
+    }
+    if (farmerId === ":id") farmerId = farmerRecords[0]?.id;
+    const farmerExists = farmerRecords.some((farmer) => String(farmer.id) === String(farmerId)) || String(options.farmerRecord?.id) === String(farmerId);
+    if (!farmerExists) return normalize("not-found", route, { requestedRoute: route }, true);
+    const view = farmerMatch[2] === "ubah" ? "edit" : farmerMatch[2] === "blok" ? "land-block" : "profile";
+    const defaultBlockId = farmerRecords.find((farmer) => String(farmer.id) === String(farmerId))?.landBlocks?.[0]?.id || null;
+    const blockId = Object.hasOwn(options, "blockId") ? options.blockId : defaultBlockId;
+    return normalize("farmers", route, { view, farmerId, ...(view === "land-block" ? { blockId } : {}) }, view !== "profile");
+  }
+  if (["/jual", "/jual/estimasi", "/sewa"].includes(route)) {
+    const params = route === "/jual/estimasi" ? { saleStep: "estimate" } : { track: route === "/sewa" ? "B" : "A" };
+    return normalize("tracks", route, params, route === "/sewa");
+  }
+  if (route === "/sewa/draf") return normalize("approval", route, { initialTrackFilter: "B", autoOpenTrack: "B", routeTitle: "Draf Sewa Alat" }, true);
+  if (route === "/jual/draf-pesan") return normalize("approval", route, { initialStatusFilter: "approved", initialTrackFilter: "A", autoOpenTrack: "A", autoOpenStatus: "approved", routeTitle: "Draf Penawaran dan Pesan" }, true);
+  if (route === "/draf/terkunci") return normalize("approval", route, { initialStatusFilter: "approved" }, true);
+  const draftMatch = route.match(/^\/draf\/([^/]+)(?:\/(ubah|tolak))?$/);
+  if (draftMatch) {
+    let draftId;
+    try {
+      draftId = decodeURIComponent(draftMatch[1]);
+    } catch {
+      return normalize("not-found", route, { requestedRoute: route }, true);
+    }
+    if (draftId === ":id") return normalize("approval", "/draf", { initialStatusFilter: "all" });
+    const initialMode = draftMatch[2] === "ubah" ? "edit" : draftMatch[2] === "tolak" ? "reject" : "review";
+    const routeTitle = initialMode === "edit" ? "Ubah Draf" : initialMode === "reject" ? "Tolak Draf" : null;
+    return normalize("approval", route, { initialDraftId: draftId, initialMode, routeTitle }, Boolean(routeTitle));
+  }
+  if (route === "/draf") return normalize("approval", route);
+  if (route === "/harga") return normalize("prices", route);
+  if (route === "/harga/input") return normalize("prices", route, { openManualInput: true });
+  if (["/pembeli", "/alat"].includes(route)) return normalize("directories", route, { section: route === "/alat" ? "equipment" : "buyers" }, route === "/alat");
+  const buyerMatch = route.match(/^\/pembeli\/([^/]+)$/);
+  if (buyerMatch) {
+    let buyerId;
+    try {
+      buyerId = decodeURIComponent(buyerMatch[1]);
+    } catch {
+      return normalize("not-found", route, { requestedRoute: route }, true);
+    }
+    if (buyerId === ":id") return normalize("directories", "/pembeli", { section: "buyers" });
+    if (!data?.buyers?.some((buyer) => String(buyer.id) === buyerId)) return normalize("not-found", route, { requestedRoute: route }, true);
+    return normalize("directories", route, { section: "buyers", buyerId });
+  }
+  const equipmentMatch = route.match(/^\/alat\/([^/]+)\/jadwal$/);
+  if (equipmentMatch) {
+    let equipmentId;
+    try {
+      equipmentId = decodeURIComponent(equipmentMatch[1]);
+    } catch {
+      return normalize("not-found", route, { requestedRoute: route }, true);
+    }
+    if (equipmentId === ":id") {
+      const firstEquipmentId = data?.equipmentCatalog?.[0]?.id;
+      return firstEquipmentId
+        ? normalize("directories", `/alat/${encodeURIComponent(firstEquipmentId)}/jadwal`, { section: "equipment", equipmentId: firstEquipmentId }, true)
+        : normalize("not-found", route, { requestedRoute: route }, true);
+    }
+    if (!data?.equipmentCatalog?.some((item) => String(item.id) === equipmentId)) return normalize("not-found", route, { requestedRoute: route }, true);
+    return normalize("directories", route, { section: "equipment", equipmentId }, true);
+  }
+  if (route === "/laporan") return normalize("reports", route);
+  if (route === "/laporan/audit") return normalize("audit", route);
+  if (["/admin/akun", "/admin/master", "/admin/persetujuan-akun"].includes(route)) {
+    if (!isAdmin(currentUser)) return normalize("forbidden", route, { requestedRoute: route }, true);
+    return normalize("admin-users", route, { adminRoute: route });
+  }
+  if (route === "/akun") return normalize("account", route);
+  if (route === "/berita") return normalize("news", route);
+  if (route === "/invoice") return normalize("invoices", route);
+  const invoiceMatch = route.match(/^\/invoice\/([^/]+)\/(jual|sewa|nota)$/);
+  if (invoiceMatch) {
+    let invoiceId;
+    try {
+      invoiceId = decodeURIComponent(invoiceMatch[1]);
+    } catch {
+      return normalize("not-found", route, { requestedRoute: route }, true);
+    }
+    if (invoiceId === ":id") return normalize("invoices", "/invoice");
+    const invoiceType = invoiceMatch[2];
+    const sampleInvoiceIds = { jual: "INV-J-001", sewa: "INV-S-001", nota: "NT-001" };
+    const isSampleInvoice = sampleInvoiceIds[invoiceType] === invoiceId;
+    const isApprovedDraft = data?.drafts?.some((draft) => String(draft.id) === invoiceId && draft.status === "approved");
+    if (!isSampleInvoice && !isApprovedDraft) return normalize("not-found", route, { requestedRoute: route }, true);
+    return normalize("invoices", route, { invoiceId, invoiceType }, true);
+  }
+  if (value.startsWith("komponen:")) return normalize("dashboard", value);
+
+  return normalize("not-found", route || value, { requestedRoute: route || value }, true);
+}
+
+function getInitialDestination() {
+  const initialRoute = window.location.pathname === "/" ? "/splash" : window.location.pathname;
+  return resolveDestination(initialRoute, {}, { currentUser: null, data: null });
+}
+
+function isAdmin(user) {
+  return String(user?.role || "").toUpperCase() === "ADMIN";
+}
 
 export default function App() {
   const [data, setData] = useState(null);
+  const [farmerRecords, setFarmerRecords] = useState(mockFarmers);
   const [source, setSource] = useState("mock");
   const [loading, setLoading] = useState(true);
   const [currentUser, setCurrentUser] = useState(null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [loginError, setLoginError] = useState("");
+  const [registrationStatus, setRegistrationStatus] = useState("");
 
-  const [activeTab, setActiveTab] = useState("dashboard");
+  const [activeTab, setActiveTab] = useState(() => getInitialDestination().tab);
   const [hideBottomNav, setHideBottomNav] = useState(false);
-  const [navigationHistory, setNavigationHistory] = useState(["dashboard"]);
+  const [openFarmerRegistration, setOpenFarmerRegistration] = useState(false);
+  const [farmerRegistrationRequest, setFarmerRegistrationRequest] = useState(0);
+  const [activeDestination, setActiveDestination] = useState(getInitialDestination);
+  const [navigationHistory, setNavigationHistory] = useState([]);
   const [trackPreset, setTrackPreset] = useState({ track: "A", farmerId: null, nonce: 0 });
   const [directorySection, setDirectorySection] = useState("buyers");
 
@@ -61,6 +277,13 @@ export default function App() {
       setData(result.data);
       setSource(result.source);
       setLoading(false);
+      if (result.fallbackKind) {
+        const isExpired = result.fallbackKind === "expired";
+        const nextTab = isExpired ? "expired" : "error";
+        setActiveDestination({ tab: nextTab, routeKey: result.fallbackKind === "server" ? "/error/500" : `state: ${result.fallbackKind}`, params: { errorKind: result.fallbackKind }, hideBottomNav: true });
+        setActiveTab(nextTab);
+        setHideBottomNav(true);
+      }
     });
     return () => {
       cancelled = true;
@@ -72,46 +295,125 @@ export default function App() {
     setData(getSnapshot());
   }, []);
 
+  const handleBack = useCallback(() => {
+    const target = navigationHistory[navigationHistory.length - 1] || DEFAULT_DESTINATION;
+    setActiveTab(target.tab);
+    setActiveDestination(target);
+    setHideBottomNav(Boolean(target.hideBottomNav));
+    setOpenFarmerRegistration(target.tab === "farmers" && target.params?.view === "registration");
+    const isSaleStepBack = target.tab === "tracks" && activeDestination.tab === "tracks" && ["/jual", "/jual/estimasi"].includes(target.routeKey) && ["/jual", "/jual/estimasi"].includes(activeDestination.routeKey);
+    if (target.tab === "tracks" && target.params?.track && !isSaleStepBack) {
+      setTrackPreset((previous) => ({ track: target.params.track, farmerId: target.params.farmerId || null, nonce: previous.nonce + 1 }));
+    }
+    if (target.tab === "directories" && target.params?.section) setDirectorySection(target.params.section);
+    setNavigationHistory((history) => history.slice(0, -1));
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [activeDestination, navigationHistory]);
+
   const handleNavigate = useCallback(
-    (tab, options = {}) => {
-      setHideBottomNav(false);
-      if (tab !== activeTab) setNavigationHistory((history) => [...history, activeTab]);
-      if (tab === "tracks" && (options.track || options.farmerId)) {
+    (target, options = {}) => {
+      const destination = resolveDestination(target, options, { currentUser, data, farmers: farmerRecords });
+      if (destination.action === "back") {
+        handleBack();
+        return;
+      }
+      if (destination.action === "logout") {
+        setCurrentUser(null);
+        setActiveDestination({ tab: "login", routeKey: "/login", params: {}, hideBottomNav: true });
+        setActiveTab("login");
+        setHideBottomNav(true);
+        setNavigationHistory([]);
+        return;
+      }
+      if (destination.tab === "expired") setCurrentUser(null);
+
+      const isSameDestination = destination.tab === activeTab && destination.routeKey === activeDestination.routeKey;
+      if (options.replace) setNavigationHistory([]);
+      else if (options.replaceCurrent) {
+        setNavigationHistory((history) => {
+          const previousDestinationIndex = history.map((item) => item.routeKey).lastIndexOf(destination.routeKey);
+          return previousDestinationIndex >= 0 ? history.slice(0, previousDestinationIndex) : history;
+        });
+      } else if (!isSameDestination) setNavigationHistory((history) => [...history, activeDestination]);
+
+      const shouldOpenFarmerRegistration = destination.tab === "farmers" && destination.params?.view === "registration";
+      setHideBottomNav(Boolean(destination.hideBottomNav));
+      setOpenFarmerRegistration(shouldOpenFarmerRegistration);
+      if (shouldOpenFarmerRegistration) setFarmerRegistrationRequest((request) => request + 1);
+      const isSaleStepNavigation = destination.tab === "tracks" && activeTab === "tracks" && ["/jual", "/jual/estimasi"].includes(activeDestination.routeKey) && ["/jual", "/jual/estimasi"].includes(destination.routeKey);
+      if (destination.tab === "tracks" && (destination.params?.track || destination.params?.farmerId) && !isSaleStepNavigation) {
         setTrackPreset((prev) => ({
-          track: options.track || prev.track,
-          farmerId: options.farmerId || null,
+          track: destination.params.track || prev.track,
+          farmerId: destination.params.farmerId || prev.farmerId || null,
           nonce: prev.nonce + 1,
         }));
       }
-      if (tab === "directories" && options.section) setDirectorySection(options.section);
-      setActiveTab(tab);
+      if (destination.tab === "directories" && destination.params?.section) setDirectorySection(destination.params.section);
+      setActiveDestination(destination);
+      setActiveTab(destination.tab);
       window.scrollTo({ top: 0, behavior: "instant" });
     },
-    [activeTab],
+    [activeDestination, activeTab, currentUser, data, farmerRecords, handleBack],
   );
 
-  const handleBack = useCallback(() => {
-    const targetTab = navigationHistory[navigationHistory.length - 1] || "more";
-    setActiveTab(targetTab);
-    setNavigationHistory((history) => (history.length > 1 ? history.slice(0, -1) : history));
-    window.scrollTo({ top: 0, behavior: "instant" });
-  }, [navigationHistory]);
+  const handleApiError = useCallback(
+    (error, fallbackKind = "server") => {
+      const message = String(error?.message || "").toLowerCase();
+      const status = Number(error?.status || message.match(/http\s+(\d{3})/)?.[1] || 0);
+      if (status === 401) {
+        handleNavigate("state: sesi berakhir", { replace: true });
+        return true;
+      }
+      if (status >= 500) {
+        handleNavigate("/error/500", { replace: true });
+        return true;
+      }
+      if (!navigator.onLine || error instanceof TypeError || /failed to fetch|network|fetch failed|timeout/.test(message)) {
+        handleNavigate("state: offline", { replace: true });
+        return true;
+      }
+      if (fallbackKind === "market") {
+        handleNavigate("state: gagal harga", { replace: true });
+        return true;
+      }
+      return false;
+    },
+    [handleNavigate],
+  );
 
   const handleLogin = useCallback(
     async ({ email, password }) => {
       setIsLoggingIn(true);
       try {
-        const res = await loginUser({ email, password });
-        setSource(res.source);
-        setCurrentUser(res.data.user);
+        const result = await loginUser({ email, password });
+        const user = result.data.user;
+        setSource(result.source);
+        setCurrentUser(user);
+        setLoginError("");
         setActiveTab("dashboard");
-        setNavigationHistory(["dashboard"]);
-        showToast(`Masuk sebagai ${res.data.user.name} (${res.data.user.roleLabel}).`);
+        setActiveDestination(DEFAULT_DESTINATION);
+        setHideBottomNav(false);
+        setNavigationHistory([]);
+        showToast(`Masuk sebagai ${user.name} (${user.roleLabel}).`);
+      } catch (error) {
+        setLoginError(error?.message || "Email atau kata sandi salah. Coba periksa kembali.");
       } finally {
         setIsLoggingIn(false);
       }
     },
     [showToast],
+  );
+
+  const handleRegister = useCallback(
+    async (registration) => {
+      const account = await registerUser(registration);
+      const status = String(account.status || "").toUpperCase();
+      if (status !== "PENDING") throw new Error("Pendaftaran berhasil tetapi status akun tidak valid.");
+      setRegistrationStatus(status);
+      handleNavigate("/daftar/menunggu");
+      return account;
+    },
+    [handleNavigate],
   );
 
   const handleRefreshMarket = useCallback(async () => {
@@ -120,35 +422,68 @@ export default function App() {
       const res = await refreshMarketData(currentUser?.name || "Penjadwal Otomatis");
       setSource(res.source);
       setData(res.data);
-      showToast("Data kurs mata uang diperbarui.");
+      if (res.fallbackKind === "expired") handleNavigate("state: sesi berakhir", { replace: true });
+      else if (res.fallbackKind === "server") handleNavigate("/error/500", { replace: true });
+      else if (res.fallbackKind === "offline") handleNavigate("state: offline", { replace: true });
+      else if (res.fallbackReason) handleNavigate("state: gagal harga", { replace: true });
+      else showToast("Data kurs mata uang diperbarui.");
+    } catch (error) {
+      handleApiError(error, "market");
     } finally {
       setIsSyncing(false);
     }
-  }, [currentUser, showToast]);
+  }, [currentUser, handleApiError, handleNavigate, showToast]);
 
   const handleSaveManualPrice = useCallback(
-    async ({ priceId, pricePerKg, sourceNote }) => {
-      const res = await saveManualMarketPrice({
-        priceId,
-        pricePerKg,
-        sourceNote,
-        actor: currentUser,
-      });
-      setSource(res.source);
-      setData(res.data);
-      showToast("Harga lokal manual disimpan & dicatat di audit log.");
+    async ({ priceId, pricePerKg, sourceNote, details }) => {
+      try {
+        const res = await saveManualMarketPrice({
+          priceId,
+          pricePerKg,
+          sourceNote,
+          details,
+          actor: currentUser,
+        });
+        setSource(res.source);
+        setData(res.data);
+        showToast("Harga lokal manual disimpan & dicatat di audit log.");
+      } catch (error) {
+        handleApiError(error);
+        throw error;
+      }
     },
-    [currentUser, showToast],
+    [currentUser, handleApiError, showToast],
+  );
+
+  const handleSaveBuyerRequirements = useCallback(
+    (buyerId, requirements) => {
+      try {
+        setData(saveBuyerRequirements(buyerId, requirements));
+        showToast("Kebutuhan pembeli berhasil disimpan.");
+        handleNavigate("/pembeli");
+      } catch (error) {
+        showToast(error?.message || "Gagal menyimpan kebutuhan pembeli.", "danger");
+      }
+    },
+    [handleNavigate, showToast],
+  );
+
+  const handleSaveCooperativeRules = useCallback(
+    (rules) => {
+      setData(saveCooperativeRules(rules));
+      showToast("Aturan master data berhasil disimpan.");
+    },
+    [showToast],
   );
 
   const handleCreateFarmer = useCallback(
     async (payload) => {
       setIsBusy(true);
       try {
-        const res = await createFarmer(payload, currentUser);
-        syncSnapshot(res);
-        showToast(`Petani baru ${res.data.name} berhasil didaftarkan.`);
-        return res.data;
+        const farmer = createMockFarmer(payload, farmerRecords);
+        setFarmerRecords((previous) => [farmer, ...previous]);
+        showToast(`Petani baru ${farmer.name} berhasil didaftarkan.`);
+        return farmer;
       } catch (error) {
         showToast(error?.message || "Gagal menambah petani.", "danger");
         return null;
@@ -156,15 +491,16 @@ export default function App() {
         setIsBusy(false);
       }
     },
-    [currentUser, syncSnapshot, showToast],
+    [farmerRecords, showToast],
   );
 
   const handleUpdateFarmer = useCallback(
     async (farmerId, updates) => {
       setIsBusy(true);
       try {
-        const res = await updateFarmer(farmerId, updates, currentUser);
-        syncSnapshot(res);
+        const farmerExists = farmerRecords.some((farmer) => farmer.id === farmerId);
+        if (!farmerExists) return false;
+        setFarmerRecords((previous) => previous.map((farmer) => (farmer.id === farmerId ? { ...farmer, ...updates } : farmer)));
         showToast("Data petani berhasil diperbarui.");
         return true;
       } catch (error) {
@@ -174,15 +510,17 @@ export default function App() {
         setIsBusy(false);
       }
     },
-    [currentUser, syncSnapshot, showToast],
+    [farmerRecords, showToast],
   );
 
   const handleSaveLandBlock = useCallback(
     async (farmerId, block) => {
       setIsBusy(true);
       try {
-        const res = await saveFarmerLandBlock(farmerId, block, currentUser);
-        syncSnapshot(res);
+        const farmer = farmerRecords.find((item) => item.id === farmerId);
+        if (!farmer) return false;
+        const landBlocks = saveMockLandBlock(farmer, block);
+        setFarmerRecords((previous) => previous.map((item) => (item.id === farmerId ? { ...item, landBlocks } : item)));
         showToast("Blok lahan berhasil disimpan.");
         return true;
       } catch (error) {
@@ -192,22 +530,22 @@ export default function App() {
         setIsBusy(false);
       }
     },
-    [currentUser, syncSnapshot, showToast],
+    [farmerRecords, showToast],
   );
 
-  const handleCreateDraftA = useCallback(
+  const handleRecommendPricing = useCallback(
     async (payload) => {
       setIsBusy(true);
       try {
-        const res = await createDraftTrackA({ ...payload, actor: currentUser });
-        syncSnapshot(res);
-        showToast("Draf penawaran Jalur A dibuat! Menunggu persetujuan pengurus.");
-        handleNavigate("approval");
+        return await createPricingRecommendation(payload);
+      } catch (error) {
+        handleApiError(error);
+        throw error;
       } finally {
         setIsBusy(false);
       }
     },
-    [currentUser, syncSnapshot, showToast, handleNavigate],
+    [handleApiError],
   );
 
   const handleCreateDraftB = useCallback(
@@ -217,7 +555,7 @@ export default function App() {
         const res = await createDraftTrackB({ ...payload, actor: currentUser });
         syncSnapshot(res);
         showToast("Draf sewa alat Jalur B dibuat! Menunggu persetujuan pengurus.");
-        handleNavigate("approval");
+        handleNavigate("/sewa/draf", { initialDraftId: res.data.id });
       } finally {
         setIsBusy(false);
       }
@@ -238,11 +576,15 @@ export default function App() {
         setSource(res.source);
         setData(res.data.snapshot);
         showToast("Rencana disetujui & dikunci. Draf pesan siap dikirim!");
+        handleNavigate("/sukses", { draftId, track: res.data.snapshot.drafts.find((draft) => String(draft.id) === String(draftId))?.track || "A" });
+      } catch (error) {
+        handleApiError(error);
+        throw error;
       } finally {
         setIsBusy(false);
       }
     },
-    [currentUser, showToast],
+    [currentUser, handleApiError, handleNavigate, showToast],
   );
 
   const handleRejectDraft = useCallback(
@@ -327,130 +669,243 @@ export default function App() {
     async (text, label) => {
       try {
         await navigator.clipboard.writeText(text);
-        showToast(`${label} berhasil disalin.`);
+        showToast(`${label} berhasil disalin.`, "neutral");
       } catch {
-        showToast(`${label} siap disalin secara manual.`);
+        showToast(`${label} siap disalin secara manual.`, "neutral");
       }
     },
     [showToast],
   );
 
-  if (loading || !data) {
+  if (activeTab === "login") {
+    return (
+      <LoginPage
+        route={activeDestination.routeKey}
+        onNavigate={handleNavigate}
+        onLogin={handleLogin}
+        onRegister={handleRegister}
+        registrationStatus={registrationStatus}
+        isSubmitting={isLoggingIn}
+        loginError={loginError}
+        onClearLoginError={() => setLoginError("")}
+      />
+    );
+  }
+
+  if (activeTab === "loading-state") {
     return (
       <MobileFrame>
-        <div className="space-y-4 animate-pulse pt-4" aria-label="Memuat aplikasi...">
-          <div className="h-44 rounded-2xl bg-slate-200" />
-          <div className="grid grid-cols-3 gap-2">
-            <div className="h-24 rounded-2xl bg-slate-200" />
-            <div className="h-24 rounded-2xl bg-slate-200" />
-            <div className="h-24 rounded-2xl bg-slate-200" />
-          </div>
-          <div className="h-48 rounded-2xl bg-slate-200" />
-        </div>
+        <LoadingStatePage onNavigate={handleNavigate} />
       </MobileFrame>
     );
   }
 
-  if (!currentUser) {
-    return <LoginPage onLogin={handleLogin} isSubmitting={isLoggingIn} />;
+  if (activeTab === "validation") {
+    return (
+      <MobileFrame>
+        <ValidationStatePage onBack={handleBack} onNavigate={handleNavigate} />
+      </MobileFrame>
+    );
+  }
+
+  if (["error", "forbidden", "not-found", "empty", "expired", "success"].includes(activeTab)) {
+    const conditionKind = activeTab === "error" ? activeDestination.params?.errorKind || "offline" : activeTab === "not-found" ? "notFound" : activeTab;
+    return (
+      <MobileFrame>
+        <ConditionPage kind={conditionKind} requestedRoute={activeTab === "success" ? activeDestination.params : activeDestination.params?.requestedRoute} onNavigate={handleNavigate} onBack={handleBack} onRetry={handleRefreshMarket} />
+      </MobileFrame>
+    );
+  }
+
+  if (loading || !data) {
+    return (
+      <MobileFrame>
+        <LoadingStatePage onNavigate={handleNavigate} />
+      </MobileFrame>
+    );
   }
 
   return (
     <MobileFrame bottomNav={hideBottomNav ? null : <BottomNav activeTab={activeTab} onChangeTab={handleNavigate} />} flushBottom={hideBottomNav}>
-      {/* Toast notifikasi */}
       {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className={`fixed top-16 left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-2rem)] max-w-[416px] rounded-xl px-3.5 py-2.5 shadow-lg flex items-center gap-2 text-xs font-semibold ${
-            toast.tone === "danger" ? "bg-rose-700 text-white" : "bg-emerald-800 text-white"
-          }`}
-        >
-          {toast.tone === "danger" ? <XCircleIcon className="w-4 h-4 shrink-0" /> : <CheckCircleIcon className="w-4 h-4 shrink-0" />}
-          <span className="line-clamp-2">{toast.message}</span>
+        <div className="fixed left-1/2 top-16 z-60 w-[calc(100%-2rem)] max-w-104 -translate-x-1/2">
+          <Toast key={toast.id} message={toast.message} tone={toast.tone} onClose={() => setToast(null)} />
         </div>
       )}
 
-      {activeTab === "dashboard" && (
-        <DashboardPage
-          user={currentUser}
-          cooperativeProfile={data.cooperativeProfile}
-          farmersCount={data.farmers.length}
-          drafts={data.drafts}
-          marketPrices={data.marketPrices}
-          exchangeRates={data.exchangeRates}
-          onNavigate={handleNavigate}
-          onRefreshMarket={handleRefreshMarket}
-          onSaveManualPrice={handleSaveManualPrice}
-          isSyncing={isSyncing}
-          source={source}
+      {activeTab === "confirmation" && (
+        <ConfirmationConditionModal
+          draft={data.drafts.find((draft) => String(draft.id) === String(activeDestination.params?.draftId)) || data.drafts.find((draft) => draft.status === "pending_approval") || data.drafts[0]}
+          onClose={() => {
+            const draft = data.drafts.find((item) => String(item.id) === String(activeDestination.params?.draftId)) || data.drafts.find((item) => item.status === "pending_approval") || data.drafts[0];
+            handleNavigate(draft ? `/draf/${encodeURIComponent(draft.id)}` : "/draf", { replace: true });
+          }}
+          onConfirm={async () => {
+            const draft = data.drafts.find((item) => String(item.id) === String(activeDestination.params?.draftId)) || data.drafts.find((item) => item.status === "pending_approval") || data.drafts[0];
+            if (!draft) return handleNavigate("/draf");
+            try {
+              await handleApproveDraft(draft.id, "Disetujui melalui dialog konfirmasi.");
+            } catch {
+              // Error routing is handled by handleApproveDraft.
+            }
+          }}
         />
       )}
 
-      {activeTab === "farmers" && (
-        <FarmersPage
-          farmers={data.farmers}
-          onCreateFarmer={handleCreateFarmer}
-          onUpdateFarmer={handleUpdateFarmer}
-          onSaveLandBlock={handleSaveLandBlock}
-          onSubpageChange={setHideBottomNav}
-          onStartTrack={(track, farmerId) => handleNavigate("tracks", { track, farmerId })}
-          isSaving={isBusy}
-        />
-      )}
+      <div className="screen-transition">
+        {activeTab === "dashboard" && (
+          <DashboardPage
+            user={currentUser}
+            cooperativeProfile={data.cooperativeProfile}
+            farmersCount={data.farmers.length}
+            drafts={data.drafts}
+            marketPrices={data.marketPrices}
+            exchangeRates={data.exchangeRates}
+            onNavigate={handleNavigate}
+            onRefreshMarket={handleRefreshMarket}
+            onSaveManualPrice={handleSaveManualPrice}
+            isSyncing={isSyncing}
+            source={source}
+          />
+        )}
 
-      {activeTab === "tracks" && (
-        <TracksPage
-          key={trackPreset.nonce}
-          initialTrack={trackPreset.track}
-          initialFarmerId={trackPreset.farmerId}
-          farmers={data.farmers}
-          marketPrices={data.marketPrices}
-          weatherForecast={data.weatherForecast}
-          buyers={data.buyers}
-          equipmentCatalog={data.equipmentCatalog}
-          equipmentProviders={data.equipmentProviders}
-          coopRules={data.coopRules}
-          onCreateDraftA={handleCreateDraftA}
-          onCreateDraftB={handleCreateDraftB}
-          isSubmitting={isBusy}
-        />
-      )}
+        {activeTab === "summary" && <SummaryPage onNavigate={handleNavigate} />}
 
-      {activeTab === "approval" && (
-        <ApprovalPage
-          drafts={data.drafts}
-          equipmentCatalog={data.equipmentCatalog}
-          onApprove={handleApproveDraft}
-          onReject={handleRejectDraft}
-          onRevise={handleReviseDraft}
-          onRequeue={handleRequeueDraft}
-          onMarkSent={handleMarkSent}
-          onCopyText={handleCopyText}
-          isBusy={isBusy}
-          onBack={handleBack}
-        />
-      )}
+        {activeTab === "farmers" && (
+          <FarmersPage
+            key={`${activeDestination.routeKey}-${openFarmerRegistration ? "farmer-registration" : "farmer-list"}-${farmerRegistrationRequest}`}
+            farmers={farmerRecords}
+            onCreateFarmer={handleCreateFarmer}
+            onUpdateFarmer={handleUpdateFarmer}
+            onSaveLandBlock={handleSaveLandBlock}
+            openRegistration={openFarmerRegistration}
+            initialFarmerId={activeDestination.params?.farmerId}
+            initialProfileScreen={activeDestination.params?.view}
+            initialBlockId={activeDestination.params?.blockId}
+            onNavigate={handleNavigate}
+            onBackFromRoute={/^\/petani\/[^/]+(?:\/(?:ubah|blok))?$/.test(activeDestination.routeKey) || activeDestination.routeKey === "/petani/baru" ? handleBack : undefined}
+            onSubpageChange={setHideBottomNav}
+            onStartTrack={(track, farmerId) => handleNavigate("tracks", { track, farmerId })}
+            isSaving={isBusy}
+          />
+        )}
 
-      {activeTab === "admin-users" && String(currentUser?.role || "").toUpperCase() === "ADMIN" && <AdminUsersPage onBack={handleBack} />}
+        {activeTab === "tracks" && (
+          <TracksPage
+            key={trackPreset.nonce}
+            initialTrack={trackPreset.track}
+            initialFarmerId={trackPreset.farmerId}
+            saleStep={activeDestination.routeKey === "/jual/estimasi" ? "estimate" : "input"}
+            farmers={farmerRecords}
+            marketPrices={data.marketPrices}
+            weatherForecast={data.weatherForecast}
+            buyers={data.buyers}
+            equipmentCatalog={data.equipmentCatalog}
+            equipmentProviders={data.equipmentProviders}
+            coopRules={data.coopRules}
+            onCreateDraftB={handleCreateDraftB}
+            onRecommend={handleRecommendPricing}
+            onNavigate={handleNavigate}
+            isSubmitting={isBusy}
+          />
+        )}
 
-      {activeTab === "audit" && <AuditLogPage auditLogs={data.auditLogs} onBack={handleBack} />}
+        {activeTab === "approval" && (
+          <ApprovalPage
+            key={activeDestination.routeKey}
+            draftRecords={data.drafts}
+            drafts={data.drafts}
+            equipmentCatalog={data.equipmentCatalog}
+            onApproveDraft={handleApproveDraft}
+            onRejectDraft={handleRejectDraft}
+            onReviseDraft={handleReviseDraft}
+            onRequeueDraft={handleRequeueDraft}
+            onMarkSent={handleMarkSent}
+            onNavigate={handleNavigate}
+            onCopyText={handleCopyText}
+            isBusy={isBusy}
+            initialDraftId={activeDestination.params?.initialDraftId}
+            initialMode={activeDestination.params?.initialMode}
+            initialStatusFilter={activeDestination.params?.initialStatusFilter}
+            initialTrackFilter={activeDestination.params?.initialTrackFilter}
+            autoOpenTrack={activeDestination.params?.autoOpenTrack}
+            autoOpenStatus={activeDestination.params?.autoOpenStatus}
+            routeTitle={activeDestination.params?.routeTitle}
+            onBack={handleBack}
+          />
+        )}
 
-      {activeTab === "prices" && <PricesPage marketPrices={data.marketPrices} onSaveManualPrice={handleSaveManualPrice} onRefreshMarket={handleRefreshMarket} isSyncing={isSyncing} source={source} onBack={handleBack} />}
+        {activeTab === "admin-users" && String(currentUser?.role || "").toUpperCase() === "ADMIN" && (
+          <AdminUsersPage
+            key={activeDestination.routeKey}
+            routeKey={activeDestination.routeKey}
+            coopRules={data.coopRules}
+            marketPrices={data.marketPrices}
+            onSaveRules={handleSaveCooperativeRules}
+            onNavigate={handleNavigate}
+            onBack={handleBack}
+          />
+        )}
 
-      {activeTab === "more" && <MoreMenuPage user={currentUser} onNavigate={handleNavigate} />}
+        {activeTab === "audit" && <AuditLogPage auditLogs={data.auditLogs} onBack={handleBack} />}
 
-      {activeTab === "directories" && (
-        <DirectoriesPage key={directorySection} initialSection={directorySection} buyers={data.buyers} equipmentProviders={data.equipmentProviders} equipmentCatalog={data.equipmentCatalog} onBack={handleBack} />
-      )}
+        {activeTab === "prices" && (
+          <PricesPage
+            key={activeDestination.routeKey}
+            marketPrices={data.marketPrices}
+            exchangeRates={data.exchangeRates}
+            onSaveManualPrice={handleSaveManualPrice}
+            onNavigate={handleNavigate}
+            onRefreshMarket={handleRefreshMarket}
+            isSyncing={isSyncing}
+            source={source}
+            manualInput={activeDestination.routeKey === "/harga/input"}
+            selectedPriceId={activeDestination.params?.priceId}
+            onBack={handleBack}
+          />
+        )}
 
-      {activeTab === "invoices" && <InvoicesPage drafts={data.drafts} onNavigate={handleNavigate} onBack={handleBack} />}
+        {activeTab === "more" && <MoreMenuPage user={currentUser} onNavigate={handleNavigate} />}
 
-      {activeTab === "reports" && <ReportsPage drafts={data.drafts} farmersCount={data.farmers.length} auditLogs={data.auditLogs} onNavigate={handleNavigate} onBack={handleBack} />}
+        {activeTab === "directories" && (
+          <DirectoriesPage
+            key={activeDestination.routeKey}
+            initialSection={directorySection}
+            equipmentId={activeDestination.params?.equipmentId}
+            buyerId={activeDestination.params?.buyerId}
+            buyers={data.buyers}
+            equipmentProviders={data.equipmentProviders}
+            equipmentCatalog={data.equipmentCatalog}
+            onNavigate={handleNavigate}
+            onSaveBuyerRequirements={handleSaveBuyerRequirements}
+            onBack={handleBack}
+          />
+        )}
 
-      {activeTab === "account" && <AccountPage user={currentUser} cooperativeProfile={data.cooperativeProfile} onLogout={() => setCurrentUser(null)} onBack={handleBack} />}
+        {activeTab === "invoices" && (
+          <InvoicesPage drafts={data.drafts} routeKey={activeDestination.routeKey} invoiceId={activeDestination.params?.invoiceId} invoiceType={activeDestination.params?.invoiceType} onNavigate={handleNavigate} onBack={handleBack} />
+        )}
 
-      {activeTab === "news" && <NewsPage marketPrices={data.marketPrices} weatherForecast={data.weatherForecast} equipmentCatalog={data.equipmentCatalog} onBack={handleBack} />}
+        {activeTab === "reports" && <ReportsPage drafts={data.drafts} farmersCount={data.farmers.length} auditLogs={data.auditLogs} onNavigate={handleNavigate} onBack={handleBack} />}
+
+        {activeTab === "account" && (
+          <AccountPage
+            user={currentUser}
+            cooperativeProfile={data.cooperativeProfile}
+            onLogout={() => {
+              setCurrentUser(null);
+              setActiveTab("login");
+              setActiveDestination({ tab: "login", routeKey: "/login", params: {}, hideBottomNav: true });
+              setHideBottomNav(true);
+              setNavigationHistory([]);
+            }}
+            onChangePassword={changeMockPassword}
+            onBack={handleBack}
+          />
+        )}
+
+        {activeTab === "news" && <NewsPage marketPrices={data.marketPrices} weatherForecast={data.weatherForecast} equipmentCatalog={data.equipmentCatalog} onBack={handleBack} />}
+      </div>
     </MobileFrame>
   );
 }
