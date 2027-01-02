@@ -138,10 +138,10 @@ export async function submitUserApproval({ id, status, role }) {
   return data;
 }
 
-export async function registerUser({ namaLengkap, email, noHp, password }) {
+export async function registerUser({ namaLengkap, username, email, noHp, password }) {
   const data = await requestPricingApi("/api/auth/register", {
     method: "POST",
-    body: { namaLengkap, email, noHp, password },
+    body: { namaLengkap, username, email, noHp, password },
   });
   if (!data || data.id == null) throw new Error("Respons pendaftaran akun tidak valid");
   return data;
@@ -222,7 +222,9 @@ export async function loginUser({ email, password }) {
     .toLowerCase();
   const account = await requestPricingApi("/api/auth/login", {
     method: "POST",
-    body: { email: normalizedEmail, password },
+    // `username` keeps compatibility with the currently deployed backend;
+    // the updated backend also checks `email`.
+    body: { username: normalizedEmail, email: normalizedEmail, password },
   });
 
   if (!account || account.id == null) throw new Error("Respons login tidak valid.");
@@ -233,7 +235,7 @@ export async function loginUser({ email, password }) {
     .includes("ADMIN");
   const user = {
     id: account.id,
-    name: account.namaLengkap || account.nama_lengkap || normalizedEmail,
+    name: account.namaLengkap || account.nama_lengkap || account.username || normalizedEmail,
     email: account.email || normalizedEmail,
     role: isAdmin ? "admin" : "pengurus",
     roleLabel: isAdmin ? "Admin Master Data" : "Pengurus Koperasi",

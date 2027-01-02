@@ -43,8 +43,7 @@ export default function AdminUsersPage({ onBack }) {
     try {
       await submitUserApproval({ id: user.id, status, role });
       setUsers((current) => current.filter((item) => String(item.id) !== String(user.id)));
-      const accountLabel = user.email || user.nama_lengkap || user.name || "akun";
-      setMessage(status === "APPROVED" ? `Akun ${accountLabel} disetujui sebagai ${role}.` : `Pendaftaran ${accountLabel} ditolak.`);
+      setMessage(status === "APPROVED" ? `Akun ${user.username} disetujui sebagai ${role}.` : `Pendaftaran ${user.username} ditolak.`);
     } catch (actionError) {
       setError(actionError?.message || "Persetujuan akun gagal disimpan.");
     } finally {
@@ -106,7 +105,7 @@ export default function AdminUsersPage({ onBack }) {
               <article key={user.id} className="rounded-2xl border border-[#ECECD9] bg-white p-3.5 shadow-[0_2px_8px_rgba(55,69,33,0.04)] space-y-3">
                 <div>
                   <h2 className="text-sm font-bold text-[#141414]">{user.nama_lengkap || user.name || "Nama belum tersedia"}</h2>
-                  <p className="mt-0.5 text-[11px] text-[#374521]">{user.email || "Email tidak tersedia"}</p>
+                  <p className="mt-0.5 text-[11px] text-[#374521]">{user.email || user.username || "Username tidak tersedia"}</p>
                   {user.no_hp && <p className="mt-0.5 text-[10px] text-[#6B6E5C]">{user.no_hp}</p>}
                   <p className="mt-1 text-[10px] text-[#6B6E5C]">Terdaftar {formatRegistrationDate(user.created_at || user.createdAt)}</p>
                 </div>
