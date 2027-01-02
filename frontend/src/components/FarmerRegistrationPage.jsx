@@ -1,7 +1,7 @@
 import CommodityBadge from "./CommodityBadge.jsx";
 import FarmerAvatar from "./FarmerAvatar.jsx";
 
-export default function FarmerRegistrationPage({ form, setForm, onBack, onSubmit, isSaving, commodityOptions }) {
+export default function FarmerRegistrationPage({ form, setForm, onBack, onSubmit, isSaving }) {
   const update = (key, value) => setForm((current) => ({ ...current, [key]: value }));
 
   return (
@@ -105,15 +105,27 @@ export default function FarmerRegistrationPage({ form, setForm, onBack, onSubmit
             <label htmlFor="farmer-commodity" className="block text-[10px] text-[#6B6E5C]">
               Komoditas utama
             </label>
-            <select id="farmer-commodity" value={form.commodity} onChange={(event) => update("commodity", event.target.value)} className="w-full pt-1 text-xs font-semibold bg-white text-[#141414] focus:outline-none">
-              {commodityOptions.map((commodity) => (
-                <option key={commodity} value={commodity}>
-                  {commodity}
-                </option>
-              ))}
-            </select>
+            <input id="farmer-commodity" required value={form.commodity} onChange={(event) => update("commodity", event.target.value)} className="w-full pt-1 text-xs font-semibold bg-white text-[#141414] focus:outline-none" />
           </div>
           <CommodityBadge name={form.commodity} size="sm" />
+        </div>
+
+        <div className="bg-white rounded-2xl border border-[#E2E2D4] px-3.5 py-2.5">
+          <label htmlFor="farmer-block-location" className="block text-[10px] text-[#6B6E5C]">
+            Lokasi blok lahan
+          </label>
+          <input id="farmer-block-location" type="text" value={form.blockLocation} onChange={(event) => update("blockLocation", event.target.value)} className="w-full pt-1 text-xs font-medium text-[#141414] focus:outline-none" />
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <label className="block rounded-2xl border border-[#E2E2D4] bg-white px-3.5 py-2.5 text-[10px] text-[#6B6E5C]">
+            Tanggal tanam
+            <input type="date" value={form.plantingDate} onChange={(event) => update("plantingDate", event.target.value)} className="mt-1 w-full text-xs text-[#141414]" />
+          </label>
+          <label className="block rounded-2xl border border-[#E2E2D4] bg-white px-3.5 py-2.5 text-[10px] text-[#6B6E5C]">
+            Perkiraan panen
+            <input type="date" value={form.expectedHarvest} onChange={(event) => update("expectedHarvest", event.target.value)} className="mt-1 w-full text-xs text-[#141414]" />
+          </label>
         </div>
 
         <fieldset className="space-y-1.5">

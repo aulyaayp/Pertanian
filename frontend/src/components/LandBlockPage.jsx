@@ -2,8 +2,6 @@ import { useState } from "react";
 import CommodityBadge from "./CommodityBadge.jsx";
 import FarmerScreenFooter from "./FarmerScreenFooter.jsx";
 
-const COMMODITIES = ["Padi Gabah Kering Giling", "Biji Kakao Fermentasi", "Cabai Merah Keriting", "Beras Organik Pandan Wangi", "Kopi Arabika", "Jagung Pipil Kering"];
-
 function Field({ label, value, onChange, type = "text", readOnly = false, trailing, required = false, min, step }) {
   return (
     <label className="flex items-center gap-2 rounded-2xl bg-white px-3.5 py-2">
@@ -27,11 +25,12 @@ function Field({ label, value, onChange, type = "text", readOnly = false, traili
 
 export default function LandBlockPage({ farmer, block, onBack, onSave, onAddBlock, isSaving = false }) {
   const [form, setForm] = useState(() => ({
-    label: block?.label || `Blok ${String.fromCharCode(65 + farmer.landBlocks.length)}1`,
-    location: block?.location || farmer.region || "",
-    areaHa: String(block?.areaHa ?? "1.0"),
-    commodity: block?.commodity || COMMODITIES[0],
-    soilType: block?.soilType || "Latosol",
+    label: block?.label || "",
+    location: block?.location || "",
+    areaHa: block ? String(block.areaHa) : "",
+    commodity: block?.commodity || "",
+    plantedAt: block?.plantedAt || "",
+    expectedHarvestAt: block?.expectedHarvestAt || "",
   }));
 
   const submit = (event) => {
@@ -56,7 +55,8 @@ export default function LandBlockPage({ farmer, block, onBack, onSave, onAddBloc
       </div>
 
       <form onSubmit={submit} className="space-y-1.5">
-        <Field label="ID blok" value={block?.id || `BLK-${farmer.id.replace(/\D/g, "") || "001"}-0${farmer.landBlocks.length + 1}`} readOnly onChange={() => {}} />
+        {block && <p className="rounded-2xl bg-[#FFF1E2] p-3 text-[11px] text-[#8A4B08]">Edit blok belum tersedia: backend belum menyediakan endpoint update blok lahan. Data tidak dapat disimpan sebagai perubahan.</p>}
+        <Field label="Kode/nama blok" value={form.label} required={!block} readOnly={Boolean(block)} onChange={(event) => setForm((current) => ({ ...current, label: event.target.value }))} />
         <Field label="Lokasi" value={form.location} required onChange={(event) => setForm((current) => ({ ...current, location: event.target.value }))} />
         <Field
           label="Luas"
@@ -71,17 +71,25 @@ export default function LandBlockPage({ farmer, block, onBack, onSave, onAddBloc
         <label className="flex items-center gap-2 rounded-2xl bg-white px-3.5 py-2">
           <span className="min-w-0 flex-1">
             <span className="block text-[10px] text-[#6B6E5C]">Komoditas</span>
-            <select value={form.commodity} onChange={(event) => setForm((current) => ({ ...current, commodity: event.target.value }))} className="w-full bg-transparent pt-0.5 text-xs font-medium text-[#141414] focus:outline-none">
-              {COMMODITIES.map((commodity) => (
-                <option key={commodity} value={commodity}>
-                  {commodity}
-                </option>
-              ))}
-            </select>
+            <input
+              required={!block}
+              readOnly={Boolean(block)}
+              value={form.commodity}
+              onChange={(event) => setForm((current) => ({ ...current, commodity: event.target.value }))}
+              className="w-full bg-transparent pt-0.5 text-xs font-medium text-[#141414] focus:outline-none"
+            />
           </span>
           <CommodityBadge name={form.commodity} size="sm" />
         </label>
-        <button type="submit" disabled={isSaving || !form.location.trim() || Number(form.areaHa) <= 0} className="w-full rounded-full bg-[#374521] py-3 text-xs font-semibold text-white disabled:opacity-60">
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="Tanggal tanam" type="date" value={form.plantedAt} readOnly={Boolean(block)} onChange={(event) => setForm((current) => ({ ...current, plantedAt: event.target.value }))} />
+          <Field label="Perkiraan panen" type="date" value={form.expectedHarvestAt} readOnly={Boolean(block)} onChange={(event) => setForm((current) => ({ ...current, expectedHarvestAt: event.target.value }))} />
+        </div>
+        <button
+          type="submit"
+          disabled={isSaving || Boolean(block) || !form.label.trim() || !form.commodity.trim() || !form.location.trim() || Number(form.areaHa) <= 0}
+          className="w-full rounded-full bg-[#374521] py-3 text-xs font-semibold text-white disabled:opacity-60"
+        >
           {isSaving ? "Menyimpan..." : "Simpan blok"}
         </button>
         <button type="button" onClick={onAddBlock} className="w-full rounded-full bg-[#E8E7C4] py-3 text-xs font-semibold text-[#374521]">

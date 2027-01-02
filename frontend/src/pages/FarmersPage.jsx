@@ -9,8 +9,6 @@ import StateFeedback from "../components/StateFeedback.jsx";
 import { CheckCircleIcon, LeafIcon, PlusIcon, SearchIcon, UsersIcon, WrenchIcon } from "../components/Icons.jsx";
 import { LAND_STATUS_LABEL, formatIdrCompact, formatShortDate } from "../utils/formatters.js";
 
-const COMMODITY_OPTIONS = ["Padi Gabah Kering Giling", "Biji Kakao Fermentasi", "Cabai Merah Keriting", "Beras Organik Pandan Wangi", "Kopi Arabika", "Jagung Pipil Kering"];
-
 /**
  * Halaman Petani dan Lahan (UC4) mengikuti `03 · Petani dan Lahan.png`
  * dan `09 · Error dan Kondisi.png` (empty state ilustrasi bundar).
@@ -53,13 +51,14 @@ export default function FarmersPage({
     name: "",
     phone: "",
     region: "",
-    membershipStatus: "aktif",
+    membershipStatus: "calon",
     blockLabel: "",
-    areaHa: "1.0",
+    areaHa: "",
     blockLocation: "",
-    commodity: COMMODITY_OPTIONS[0],
-    soilType: "Latosol",
-    dataConsent: true,
+    commodity: "",
+    plantingDate: "",
+    expectedHarvest: "",
+    dataConsent: false,
   });
 
   const filteredFarmers = useMemo(() => {
@@ -113,13 +112,14 @@ export default function FarmersPage({
         name: "",
         phone: "",
         region: "",
-        membershipStatus: "aktif",
+        membershipStatus: "calon",
         blockLabel: "",
-        areaHa: "1.0",
+        areaHa: "",
         blockLocation: "",
-        commodity: COMMODITY_OPTIONS[0],
-        soilType: "Latosol",
-        dataConsent: true,
+        commodity: "",
+        plantingDate: "",
+        expectedHarvest: "",
+        dataConsent: false,
       });
     }
   };
@@ -162,7 +162,7 @@ export default function FarmersPage({
   }
 
   if (showAddForm) {
-    return <FarmerRegistrationPage form={form} setForm={setForm} onBack={onBackFromRoute || closeRegistrationForm} onSubmit={handleSubmit} isSaving={isSaving} commodityOptions={COMMODITY_OPTIONS} />;
+    return <FarmerRegistrationPage form={form} setForm={setForm} onBack={onBackFromRoute || closeRegistrationForm} onSubmit={handleSubmit} isSaving={isSaving} />;
   }
 
   return (
@@ -458,7 +458,14 @@ export default function FarmersPage({
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="bg-white rounded-2xl border border-[#E2E2D4] px-3.5 py-2 focus-within:border-[#374521]">
                   <label className="block text-[11px] text-[#6B6E5C]">Wilayah</label>
-                  <input type="text" required value={form.region} onChange={(e) => setForm({ ...form, region: e.target.value })} placeholder="Dramaga" className="w-full pt-0.5 text-xs font-medium text-[#141414] focus:outline-none" />
+                  <input
+                    type="text"
+                    required
+                    value={form.region}
+                    onChange={(e) => setForm({ ...form, region: e.target.value })}
+                    placeholder="Desa, kecamatan, kabupaten"
+                    className="w-full pt-0.5 text-xs font-medium text-[#141414] focus:outline-none"
+                  />
                 </div>
                 <div className="bg-white rounded-2xl border border-[#E2E2D4] px-3.5 py-2 focus-within:border-[#374521]">
                   <label className="block text-[11px] text-[#6B6E5C]">Luas lahan (ha)</label>
@@ -481,23 +488,33 @@ export default function FarmersPage({
                   required
                   value={form.blockLabel}
                   onChange={(e) => setForm({ ...form, blockLabel: e.target.value })}
-                  placeholder="Blok E1 - Sawah Tengah"
+                  placeholder="Kode/nama blok"
                   className="w-full pt-0.5 text-xs font-medium text-[#141414] focus:outline-none"
                 />
+              </div>
+
+              <div className="bg-white rounded-2xl border border-[#E2E2D4] px-3.5 py-2 focus-within:border-[#374521]">
+                <label className="block text-[11px] text-[#6B6E5C]">Lokasi blok lahan</label>
+                <input value={form.blockLocation} onChange={(e) => setForm({ ...form, blockLocation: e.target.value })} className="w-full pt-0.5 text-xs font-medium text-[#141414] focus:outline-none" />
               </div>
 
               <div className="bg-white rounded-2xl border border-[#E2E2D4] px-3.5 py-2 flex items-center justify-between gap-2">
                 <div className="flex-1 min-w-0">
                   <label className="block text-[11px] text-[#6B6E5C]">Komoditas utama</label>
-                  <select value={form.commodity} onChange={(e) => setForm({ ...form, commodity: e.target.value })} className="w-full pt-0.5 text-xs font-semibold bg-white text-[#141414] focus:outline-none">
-                    {COMMODITY_OPTIONS.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
+                  <input required value={form.commodity} onChange={(e) => setForm({ ...form, commodity: e.target.value })} className="w-full pt-0.5 text-xs font-semibold bg-white text-[#141414] focus:outline-none" />
                 </div>
                 <CommodityBadge name={form.commodity} size="sm" />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <label className="block rounded-2xl bg-white px-3.5 py-2 text-[10px] text-[#6B6E5C]">
+                  Tanggal tanam
+                  <input type="date" value={form.plantingDate} onChange={(e) => setForm({ ...form, plantingDate: e.target.value })} className="mt-1 w-full text-xs text-[#141414]" />
+                </label>
+                <label className="block rounded-2xl bg-white px-3.5 py-2 text-[10px] text-[#6B6E5C]">
+                  Perkiraan panen
+                  <input type="date" value={form.expectedHarvest} onChange={(e) => setForm({ ...form, expectedHarvest: e.target.value })} className="mt-1 w-full text-xs text-[#141414]" />
+                </label>
               </div>
 
               <div className="space-y-1.5">

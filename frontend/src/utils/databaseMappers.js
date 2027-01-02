@@ -21,7 +21,7 @@ function asNumber(value, fallback = 0) {
 }
 
 function makeRegion(row) {
-  return [row.desa, row.kecamatan, row.kabupaten].filter(Boolean).join(", ") || row.kode_wilayah || row.wilayah || row.alamat || "Wilayah belum diisi";
+  return [row.desa, row.kecamatan, row.kabupaten].filter(Boolean).join(", ") || row.kode_wilayah || row.wilayah || row.alamat || "";
 }
 
 export function mapDatabaseFarmer(row, { lots = [], rentals = [] } = {}) {
@@ -62,7 +62,7 @@ export function mapDatabaseFarmer(row, { lots = [], rentals = [] } = {}) {
   return {
     id,
     memberNo: row.nomor_anggota || row.kode_petani || id,
-    name: row.nama_lengkap || "Nama belum diisi",
+    name: row.nama_lengkap || "",
     phone: row.no_hp || "",
     region: makeRegion(row),
     membershipStatus: ["member", "aktif", "anggota"].includes(memberStatus) ? "aktif" : "calon",
@@ -82,15 +82,15 @@ export function mapDatabaseMarketPrice(row) {
   const ageHours = dateValue ? (Date.now() - Date.parse(dateValue)) / 3_600_000 : Infinity;
   return {
     id: String(row.id),
-    commodity: row.komoditas || "Komoditas",
+    commodity: row.komoditas || "",
     shortName: row.nama_singkat || row.komoditas || "Harga pasar",
-    grade: row.mutu_grade ? (/^grade\s/i.test(row.mutu_grade) ? row.mutu_grade : `Grade ${row.mutu_grade}`) : "Semua mutu",
-    region: row.wilayah || "Wilayah belum diisi",
-    tier: row.tingkat_harga || "Pasar",
+    grade: row.mutu_grade ? (/^grade\s/i.test(row.mutu_grade) ? row.mutu_grade : `Grade ${row.mutu_grade}`) : "",
+    region: row.wilayah || "",
+    tier: row.tingkat_harga || "",
     pricePerKg: price,
     prevPricePerKg: price,
     changePct: 0,
-    source: row.sumber_data || "Database harga pasar",
+    source: row.sumber_data || "",
     updatedAt: dateValue,
     isStale: !Number.isFinite(ageHours) || ageHours > 48,
     shelfLifeHintDays: null,
@@ -104,22 +104,22 @@ export function mapDatabaseBuyer(row) {
   const requirements = asArray(row.kebutuhan);
   const requirement = requirements[0] || {};
   const grade = requirement.mutu_grade;
-  const paymentTerm = requirement.tempo_cara_bayar || "Belum ditentukan";
+  const paymentTerm = requirement.tempo_cara_bayar || "";
   const paymentDays = String(paymentTerm).match(/\d+/)?.[0];
   return {
     id: String(row.id),
-    name: row.nama_usaha || "Pembeli",
+    name: row.nama_usaha || "",
     nib: row.nib || "-",
-    region: row.alamat || "Alamat belum diisi",
+    region: row.alamat || "",
     phone: row.kontak_person || "",
-    commodity: requirement.komoditas || "Kebutuhan belum diisi",
+    commodity: requirement.komoditas || "",
     acceptedGrades: grade ? [String(grade).toLowerCase().startsWith("grade") ? grade : `Grade ${grade}`] : [],
     minVolumeKg: asNumber(requirement.volume_min_kg, asNumber(requirement.volume_kg)),
     maxVolumeKg: asNumber(requirement.volume_kg),
     maxPricePerKg: asNumber(requirement.harga_beli_max),
     paymentTermDays: asNumber(paymentDays),
     paymentTerm,
-    pickupSchedule: requirement.jadwal_terima || requirement.periode || "Belum ditentukan",
+    pickupSchedule: requirement.jadwal_terima || requirement.periode || "",
     validUntil: requirement.masa_berlaku || null,
     rating: asNumber(row.penilaian_ketepatan_bayar),
     requirements: requirements,
@@ -129,9 +129,9 @@ export function mapDatabaseBuyer(row) {
 export function mapDatabaseProvider(row) {
   return {
     id: String(row.id),
-    name: row.nama_penyedia || "Penyedia alat",
+    name: row.nama_penyedia || "",
     phone: row.kontak || "",
-    region: row.wilayah_layanan || "Wilayah belum diisi",
+    region: row.wilayah_layanan || "",
     rating: asNumber(row.penilaian),
   };
 }
@@ -146,10 +146,10 @@ export function mapDatabaseEquipment(row, providers = [], rentals = []) {
   const downPayment = asNumber(row.uang_muka);
   return {
     id: String(row.id),
-    type: row.jenis_alat || "Alat pertanian",
-    name: row.nama_alat || row.jenis_alat || "Alat pertanian",
+    type: row.jenis_alat || "",
+    name: row.nama_alat || row.jenis_alat || "",
     providerId,
-    providerName: provider?.name || row.nama_penyedia || "Penyedia alat",
+    providerName: provider?.name || row.nama_penyedia || "",
     billingUnit: row.satuan_tarif || "unit",
     baseRateIdr: asNumber(row.tarif),
     operatorFeePerDayIdr: asNumber(row.biaya_operator),

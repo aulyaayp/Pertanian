@@ -3,7 +3,6 @@ import FarmIllustration from "../components/FarmIllustration.jsx";
 import NewsThumbnail from "../components/NewsThumbnail.jsx";
 import { ChartIcon, CheckCircleIcon, LeafIcon, RefreshIcon, SearchIcon, UsersIcon, WrenchIcon } from "../components/Icons.jsx";
 import TanzoraLogo from "../components/TanzoraLogo.jsx";
-import { newsFallback } from "../data/mockData.js";
 import { fetchBeritaPertanian } from "../services/api.js";
 import { formatNewsByline } from "../utils/news.js";
 
@@ -44,12 +43,12 @@ export default function DashboardPage({ user, drafts, marketPrices, exchangeRate
       try {
         const items = await fetchBeritaPertanian(20);
         if (isMounted) {
-          setBerita(items.length ? items.slice(0, 1) : [newsFallback[0]]);
-          setBeritaError(items[0]?.isMockFallback ? "Berita contoh ditampilkan karena berita terkini belum tersedia." : "");
+          setBerita(items.slice(0, 1));
+          setBeritaError("");
         }
       } catch (error) {
         if (isMounted) {
-          setBerita([newsFallback[0]]);
+          setBerita([]);
           setBeritaError(error?.message || "Berita gagal dimuat.");
         }
       } finally {
@@ -230,7 +229,7 @@ export default function DashboardPage({ user, drafts, marketPrices, exchangeRate
 
           {(beritaError || berita[0]?.isMockFallback) && (
             <p role="status" className="text-[10px] leading-4 text-[#6B7565]">
-              Berita contoh ditampilkan karena berita terkini belum tersedia.
+              {beritaError || "Berita terkini belum tersedia dari server."}
             </p>
           )}
           {!beritaLoading && berita.length === 0 && <p className="rounded-xl bg-white p-3 text-xs text-[#6B7565]">Belum ada berita untuk ditampilkan.</p>}

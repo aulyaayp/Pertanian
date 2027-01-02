@@ -13,8 +13,11 @@ import { AccountPage, DirectoriesPage, InvoicesPage, MoreMenuPage, NewsPage, Pri
 import Toast from "./components/Toast.jsx";
 import { ConditionPage, ConfirmationConditionModal, LoadingStatePage, ValidationStatePage } from "./pages/ConditionPages.jsx";
 import {
+  createBuyer,
   createDraftTrackA,
   createDraftTrackB,
+  createEquipment,
+  createEquipmentProvider,
   createFarmer,
   createHarvestLot,
   createPricingRecommendation,
@@ -32,8 +35,6 @@ import {
   saveManualMarketPrice,
   updateFarmer,
 } from "./services/api.js";
-import { changeMockPassword } from "./services/mockAuth.js";
-import { mockFarmers } from "./mock/farmers.js";
 
 const DEFAULT_DESTINATION = { tab: "dashboard", routeKey: "/", params: {}, hideBottomNav: false };
 const VALID_TABS = new Set(["dashboard", "summary", "farmers", "tracks", "approval", "admin-users", "audit", "prices", "more", "directories", "invoices", "reports", "account", "news"]);
@@ -91,7 +92,7 @@ const SCREEN_DESTINATIONS = {
   "57. Nota Petani": "/invoice/:id/nota",
 };
 
-function resolveDestination(target, options = {}, { currentUser, data, farmers: farmerRecords = mockFarmers } = {}) {
+function resolveDestination(target, options = {}, { currentUser, data, farmers: farmerRecords = [] } = {}) {
   if (target === "KEMBALI" || target === "back") return { action: "back" };
 
   let destination = typeof target === "object" && target !== null ? target : {};
@@ -105,7 +106,6 @@ function resolveDestination(target, options = {}, { currentUser, data, farmers: 
     hideBottomNav,
   });
 
-  if (value === "farmer-create") return normalize("farmers", "/petani/baru", { view: "registration" }, true);
   if (VALID_TABS.has(value)) {
     if (!currentUser && value !== "login") return normalize("login", "/login", {}, true);
     if (value === "admin-users" && !isAdmin(currentUser)) return normalize("forbidden", "/error/403", { requestedRoute: value }, true);
@@ -221,10 +221,8 @@ function resolveDestination(target, options = {}, { currentUser, data, farmers: 
     }
     if (invoiceId === ":id") return normalize("invoices", "/invoice");
     const invoiceType = invoiceMatch[2];
-    const sampleInvoiceIds = { jual: "INV-J-001", sewa: "INV-S-001", nota: "NT-001" };
-    const isSampleInvoice = sampleInvoiceIds[invoiceType] === invoiceId;
     const isApprovedDraft = data?.drafts?.some((draft) => String(draft.id) === invoiceId && draft.status === "approved");
-    if (!isSampleInvoice && !isApprovedDraft) return normalize("not-found", route, { requestedRoute: route }, true);
+    if (!isApprovedDraft) return normalize("not-found", route, { requestedRoute: route }, true);
     return normalize("invoices", route, { invoiceId, invoiceType }, true);
   }
   if (value.startsWith("komponen:")) return normalize("dashboard", value);
@@ -243,8 +241,8 @@ function isAdmin(user) {
 
 export default function App() {
   const [data, setData] = useState(null);
-  const [farmerRecords, setFarmerRecords] = useState(mockFarmers);
-  const [source, setSource] = useState("mock");
+  const [farmerRecords, setFarmerRecords] = useState([]);
+  const [source, setSource] = useState("database");
   const [loading, setLoading] = useState(true);
   const [currentUser, setCurrentUser] = useState(null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
@@ -280,9 +278,12 @@ export default function App() {
     fetchAppBootstrap().then((result) => {
       if (cancelled) return;
       setData(result.data);
-      setFarmerRecords(result.data.farmers || mockFarmers);
+      setFarmerRecords(result.data.farmers || []);
       setSource(result.source);
       setLoading(false);
+      if (result.databaseErrors?.length) {
+        showToast(`Sebagian data database gagal dimuat (${result.databaseErrors.length} tabel). Data contoh tidak digunakan.`, "danger");
+      }
       if (result.fallbackKind) {
         const isExpired = result.fallbackKind === "expired";
         const nextTab = isExpired ? "expired" : "error";
@@ -294,11 +295,13 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [showToast]);
 
   const syncSnapshot = useCallback((fallbackResult) => {
     if (fallbackResult?.source) setSource(fallbackResult.source);
-    setData(getSnapshot());
+    const snapshot = getSnapshot();
+    setData(snapshot);
+    setFarmerRecords(snapshot.farmers || []);
   }, []);
 
   const handleBack = useCallback(() => {
@@ -476,6 +479,27 @@ export default function App() {
     [currentUser, handleNavigate, showToast],
   );
 
+  const handleCreateDirectoryRecord = useCallback(
+    async (kind, payload) => {
+      setIsBusy(true);
+      try {
+        const actions = { buyer: createBuyer, provider: createEquipmentProvider, equipment: createEquipment };
+        const action = actions[kind];
+        if (!action) throw new Error("Jenis data tidak dikenal.");
+        const result = await action(payload, currentUser);
+        syncSnapshot(result);
+        showToast("Data berhasil disimpan ke database.");
+        return result.saved;
+      } catch (error) {
+        showToast(error?.message || "Data gagal disimpan ke database.", "danger");
+        throw error;
+      } finally {
+        setIsBusy(false);
+      }
+    },
+    [currentUser, showToast, syncSnapshot],
+  );
+
   const handleSaveCooperativeRules = useCallback(
     (rules) => {
       try {
@@ -551,21 +575,23 @@ export default function App() {
       let savedLot = null;
       try {
         savedLot = await createHarvestLot(harvestLot, currentUser);
-        setData(getSnapshot());
+        syncSnapshot({ source: "database" });
         const recommendation = await createPricingRecommendation(payload);
         return { ...recommendation, harvestLot: savedLot };
       } catch (error) {
         if (savedLot) {
-          setData(getSnapshot());
+          syncSnapshot({ source: "database" });
           error.message = `Lot panen sudah tersimpan di database, tetapi estimasi gagal: ${error.message}`;
+          showToast(error.message, "danger");
+        } else {
+          handleApiError(error);
         }
-        handleApiError(error);
         throw error;
       } finally {
         setIsBusy(false);
       }
     },
-    [currentUser, handleApiError],
+    [currentUser, handleApiError, showToast, syncSnapshot],
   );
 
   const handleCreateDraftA = useCallback(
@@ -577,7 +603,8 @@ export default function App() {
         showToast("Draf jual panen tersimpan ke database dan menunggu persetujuan.");
         handleNavigate(`/draf/${encodeURIComponent(result.data.id)}`);
       } catch (error) {
-        setData(getSnapshot());
+        syncSnapshot({ source: "database" });
+        showToast(error?.message || "Gagal menyimpan draf ke database.", "danger");
         throw error;
       } finally {
         setIsBusy(false);
@@ -595,7 +622,8 @@ export default function App() {
         showToast("Draf sewa alat Jalur B dibuat! Menunggu persetujuan pengurus.");
         handleNavigate("/sewa/draf", { initialDraftId: res.data.id });
       } catch (error) {
-        setData(getSnapshot());
+        syncSnapshot({ source: "database" });
+        showToast(error?.message || "Gagal menyimpan draf sewa ke database.", "danger");
         throw error;
       } finally {
         setIsBusy(false);
@@ -810,7 +838,7 @@ export default function App() {
           />
         )}
 
-        {activeTab === "summary" && <SummaryPage onNavigate={handleNavigate} />}
+        {activeTab === "summary" && <SummaryPage data={data} onNavigate={handleNavigate} />}
 
         {activeTab === "farmers" && (
           <FarmersPage
@@ -847,6 +875,7 @@ export default function App() {
             onCreateDraftB={handleCreateDraftB}
             onCreateDraftA={handleCreateDraftA}
             onRecommend={handleRecommendPricing}
+            onSaveManualPrice={handleSaveManualPrice}
             onNavigate={handleNavigate}
             isSubmitting={isBusy}
           />
@@ -918,8 +947,12 @@ export default function App() {
             buyers={data.buyers}
             equipmentProviders={data.equipmentProviders}
             equipmentCatalog={data.equipmentCatalog}
+            rentalSchedules={data.rentalSchedules}
             onNavigate={handleNavigate}
             onSaveBuyerRequirements={handleSaveBuyerRequirements}
+            onCreateBuyer={(payload) => handleCreateDirectoryRecord("buyer", payload)}
+            onCreateProvider={(payload) => handleCreateDirectoryRecord("provider", payload)}
+            onCreateEquipment={(payload) => handleCreateDirectoryRecord("equipment", payload)}
             onBack={handleBack}
           />
         )}
@@ -941,7 +974,9 @@ export default function App() {
               setHideBottomNav(true);
               setNavigationHistory([]);
             }}
-            onChangePassword={changeMockPassword}
+            onChangePassword={() => {
+              throw new Error("Backend belum menyediakan endpoint ubah kata sandi. Kata sandi tidak diubah.");
+            }}
             onBack={handleBack}
           />
         )}

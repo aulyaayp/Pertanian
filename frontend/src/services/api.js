@@ -1,4 +1,3 @@
-import { auditLogs, buyers, coopRules, cooperativeProfile, demoUsers, drafts, equipmentCatalog, equipmentProviders, exchangeRates, farmers, marketPrices, newsFallback, weatherForecast } from "../data/mockData.js";
 import { calculateTrackA, calculateTrackB } from "../utils/calculations.js";
 import { getNewsDateValue } from "../utils/news.js";
 import { mapDatabaseAuditLog, mapDatabaseBuyer, mapDatabaseDraft, mapDatabaseEquipment, mapDatabaseFarmer, mapDatabaseMarketPrice, mapDatabaseProvider, mapDatabaseRental } from "../utils/databaseMappers.js";
@@ -14,6 +13,10 @@ export function getApiBaseUrl() {
   return raw.trim().replace(/\/+$/, "");
 }
 
+function isDatabaseMode() {
+  return Boolean(getApiBaseUrl()) || import.meta.env.DEV;
+}
+
 function clone(value) {
   if (typeof structuredClone === "function") return structuredClone(value);
   return JSON.parse(JSON.stringify(value));
@@ -21,20 +24,20 @@ function clone(value) {
 
 function createInitialState() {
   return {
-    cooperativeProfile: clone(cooperativeProfile),
-    demoUsers: clone(demoUsers),
-    coopRules: clone(coopRules),
-    farmers: clone(farmers),
-    marketPrices: clone(marketPrices),
-    weatherForecast: clone(weatherForecast),
-    exchangeRates: clone(exchangeRates),
-    buyers: clone(buyers),
-    equipmentProviders: clone(equipmentProviders),
-    equipmentCatalog: clone(equipmentCatalog),
+    cooperativeProfile: null,
+    demoUsers: [],
+    coopRules: {},
+    farmers: [],
+    marketPrices: [],
+    weatherForecast: { source: null, updatedAt: null, days: [] },
+    exchangeRates: { source: null, updatedAt: null, rates: [] },
+    buyers: [],
+    equipmentProviders: [],
+    equipmentCatalog: [],
     harvestLots: [],
     rentalSchedules: [],
-    drafts: clone(drafts),
-    auditLogs: clone(auditLogs),
+    drafts: [],
+    auditLogs: [],
   };
 }
 
@@ -145,6 +148,20 @@ export async function createHarvestLot(payload, actor) {
     fee_koperasi_persen: Number(payload.coopFeePct || 0),
   });
   state.harvestLots = [saved, ...state.harvestLots.filter((item) => String(item.id) !== String(saved.id))];
+  const farmer = state.farmers.find((item) => String(item.id) === String(payload.farmerId));
+  if (farmer) {
+    farmer.history = [
+      {
+        id: String(saved.id),
+        type: "jual",
+        date: saved.tanggal_panen || saved.created_at,
+        summary: `Panen ${saved.komoditas} · ${Number(saved.berat_bersih_kg).toLocaleString("id-ID")} kg`,
+        valueIdr: Number(saved.biaya_produksi_total) || 0,
+        status: saved.status || "tercatat",
+      },
+      ...(farmer.history || []),
+    ];
+  }
   await tryCreateDatabaseAudit({ actor, decision: "tambah lot panen", farmerId: payload.farmerId, reason: `Lot ${payload.commodity} dicatat ke database.` });
   return saved;
 }
@@ -197,35 +214,10 @@ export async function registerUser({ namaLengkap, email, noHp, password }) {
 
 async function withFallback(endpoint, fallbackFn, options = {}) {
   const baseUrl = getApiBaseUrl();
-  if (!baseUrl && !import.meta.env.DEV) {
-    return {
-      data: clone(fallbackFn()),
-      source: "mock",
-      fallbackReason: "Mode demo lokal (VITE_API_BASE_URL belum diatur)",
-    };
-  }
-
-  const localOnlyEndpoint = endpoint.startsWith("/drafts/") || endpoint.startsWith("/market/") || endpoint === "/farmers";
-  if (localOnlyEndpoint) {
-    return {
-      data: clone(fallbackFn()),
-      source: "mock",
-      fallbackReason: "Fitur operasional memakai penyimpanan demo lokal",
-    };
-  }
-
-  try {
-    const payload = await requestJson(endpoint, options);
-    return { data: payload, source: "api", fallbackReason: null };
-  } catch (error) {
-    const reason = error?.name === "AbortError" ? `Timeout menghubungi ${baseUrl}${endpoint}` : error?.message || "Backend tidak tersedia";
-    console.warn(`[API Fallback -> mockData] ${endpoint}: ${reason}`);
-    return {
-      data: clone(fallbackFn()),
-      source: "mock",
-      fallbackReason: reason,
-    };
-  }
+  if (!baseUrl && !import.meta.env.DEV) throw new Error("VITE_API_BASE_URL belum dikonfigurasi. Data tidak disimpan.");
+  const payload = await requestJson(endpoint, options);
+  if (payload?.status !== "success") throw new Error(payload?.message || `Gagal memproses ${endpoint}.`);
+  return { data: payload.data, source: "database", fallbackReason: null };
 }
 
 function appendAuditLog({ actor, role, action, decision, draftId, version, farmerId, farmerName, reason }) {
@@ -317,16 +309,19 @@ export async function fetchAppBootstrap() {
     }),
   );
   const databaseRows = {};
+  const databaseErrors = [];
   tableResults.forEach((result, index) => {
     if (result.status === "fulfilled") {
       const [key, rows] = result.value;
       databaseRows[key] = rows;
     } else {
-      console.warn(`[API Database] ${tableRequests[index][1]}:`, result.reason?.message || result.reason);
+      const error = result.reason?.message || String(result.reason || "Koneksi gagal");
+      databaseErrors.push({ endpoint: tableRequests[index][1], error });
+      console.error(`[API Database] ${tableRequests[index][1]}:`, error);
     }
   });
 
-  const hasDatabaseData = Object.keys(databaseRows).length > 0;
+  const hasDatabaseResponse = Object.keys(databaseRows).length > 0;
   const databaseFarmers = databaseRows.farmers?.map((row) => mapDatabaseFarmer(row, { lots: databaseRows.lots, rentals: databaseRows.rentals }));
   if (databaseFarmers) snapshot.farmers = databaseFarmers;
   if (databaseRows.lots) snapshot.harvestLots = databaseRows.lots;
@@ -359,11 +354,11 @@ export async function fetchAppBootstrap() {
           netWeightKg: draft.quantityKg,
           referencePricePerKg: draft.targetBuyerPricePerKg,
           shelfLifeDays: draft.shelfLifeDays,
-          durationDays: Number(draft.rawInputs?.durasi || draft.rawInputs?.durationDays || 1),
+          durationDays: Number(draft.rawInputs?.durasi || draft.rawInputs?.durationDays || 0),
           startDate: draft.rawInputs?.tanggal_sewa || draft.rawInputs?.startDate,
           equipmentId: equipment?.id || draft.rawInputs?.alat_id || draft.rawInputs?.equipmentId,
           equipmentType: equipment?.type || draft.commodity,
-          areaHa: Number(draft.rawInputs?.luas_ha || draft.rawInputs?.areaHa || 1),
+          areaHa: Number(draft.rawInputs?.luas_ha || draft.rawInputs?.areaHa || 0),
         },
         calculation: {
           ...draft.rawCalculation,
@@ -397,13 +392,15 @@ export async function fetchAppBootstrap() {
   try {
     const liveExchange = await fetchExchangeRate();
     snapshot.exchangeRates = mapExchangeRates(liveExchange);
-    return { data: snapshot, source: hasDatabaseData ? "database" : "api", fallbackReason: null, databaseRows };
+    state.exchangeRates = snapshot.exchangeRates;
+    const errors = [...databaseErrors];
+    return { data: snapshot, source: errors.length ? "partial" : "database", fallbackReason: null, databaseRows, databaseErrors: errors };
   } catch (error) {
-    console.warn("[API Kurs] Menggunakan kurs demo:", error?.message || error);
+    console.error("[API Kurs] Kurs tidak tersedia:", error?.message || error);
     const message = String(error?.message || "Kurs live tidak tersedia");
     const status = Number(error?.status || message.match(/http\s+(\d{3})/i)?.[1] || 0);
     const fallbackKind = status === 401 ? "expired" : status >= 500 ? "server" : !navigator.onLine || error instanceof TypeError || error?.name === "AbortError" ? "offline" : null;
-    return { data: snapshot, source: hasDatabaseData ? "database" : "mock", fallbackReason: message, fallbackKind, databaseRows };
+    return { data: snapshot, source: hasDatabaseResponse ? "partial" : "error", fallbackReason: message, fallbackKind, databaseRows, databaseErrors: [...databaseErrors, { endpoint: "/api/exchange-rate", error: message }] };
   }
 }
 
@@ -412,25 +409,15 @@ export async function refreshMarketData(actor = "Penjadwal Otomatis") {
   try {
     const liveExchange = await fetchExchangeRate();
     state.exchangeRates = mapExchangeRates(liveExchange);
-    appendAuditLog({
-      actor,
-      role: "penjadwal",
-      action: "perbarui_pasar",
-      decision: "info",
-      draftId: null,
-      version: 1,
-      farmerId: null,
-      farmerName: "-",
-      reason: "Sinkronisasi kurs mata uang dari backend selesai.",
-    });
-    return { data: getSnapshot(), source: "api", fallbackReason: null };
+    await tryCreateDatabaseAudit({ actor: { name: actor, role: "penjadwal" }, decision: "sinkronisasi kurs", reason: "Kurs terbaru diterima dari endpoint backend." });
+    return { data: getSnapshot(), source: "database", fallbackReason: null };
   } catch (error) {
     const message = String(error?.message || "Kurs live tidak tersedia");
     const status = Number(error?.status || message.match(/http\s+(\d{3})/i)?.[1] || 0);
     const fallbackKind = status === 401 ? "expired" : status >= 500 ? "server" : !navigator.onLine || error instanceof TypeError || error?.name === "AbortError" ? "offline" : "market";
     return {
       data: getSnapshot(),
-      source: "mock",
+      source: "error",
       fallbackReason: message,
       fallbackKind,
     };
@@ -491,10 +478,54 @@ export async function saveBuyerRequirements(buyerId, requirements, actor) {
   return { data: getSnapshot(), source: "database", saved: result };
 }
 
+export async function createBuyer(payload, actor) {
+  const saved = await postDatabase("/api/pembeli", {
+    nama_usaha: String(payload.name || "").trim(),
+    nib: String(payload.nib || "").trim() || null,
+    alamat: String(payload.address || "").trim(),
+    kontak_person: String(payload.contact || "").trim(),
+  });
+  const buyer = mapDatabaseBuyer({ ...saved, kebutuhan: [] });
+  state.buyers = [buyer, ...state.buyers.filter((item) => String(item.id) !== String(buyer.id))];
+  await tryCreateDatabaseAudit({ actor, decision: "tambah pembeli", reason: `Pembeli ${buyer.name} dicatat ke database.` });
+  return { data: getSnapshot(), source: "database", saved: buyer };
+}
+
+export async function createEquipmentProvider(payload, actor) {
+  const saved = await postDatabase("/api/penyedia-alat", {
+    nama_penyedia: String(payload.name || "").trim(),
+    kontak: String(payload.contact || "").trim(),
+    wilayah_layanan: String(payload.region || "").trim(),
+  });
+  const provider = mapDatabaseProvider(saved);
+  state.equipmentProviders = [provider, ...state.equipmentProviders.filter((item) => String(item.id) !== String(provider.id))];
+  await tryCreateDatabaseAudit({ actor, decision: "tambah penyedia alat", reason: `Penyedia ${provider.name} dicatat ke database.` });
+  return { data: getSnapshot(), source: "database", saved: provider };
+}
+
+export async function createEquipment(payload, actor) {
+  const saved = await postDatabase("/api/alat-pertanian", {
+    penyedia_id: payload.providerId,
+    jenis_alat: String(payload.type || "").trim(),
+    kapasitas: String(payload.capacity || "").trim() || null,
+    tarif: Number(payload.rate),
+    satuan_tarif: String(payload.billingUnit || "").trim(),
+    biaya_operator: Number(payload.operatorFee) || 0,
+    biaya_bbm: Number(payload.fuelCost) || 0,
+    biaya_antar_jemput: Number(payload.deliveryFee) || 0,
+    uang_muka: payload.downPayment === "" ? null : Number(payload.downPayment),
+    denda: payload.fine === "" ? null : Number(payload.fine),
+    ketentuan_batal: String(payload.cancellationTerms || "").trim() || null,
+  });
+  const equipment = mapDatabaseEquipment(saved, state.equipmentProviders, state.rentalSchedules);
+  state.equipmentCatalog = [equipment, ...state.equipmentCatalog.filter((item) => String(item.id) !== String(equipment.id))];
+  await tryCreateDatabaseAudit({ actor, decision: "tambah alat pertanian", reason: `Alat ${equipment.type} dicatat ke database.` });
+  return { data: getSnapshot(), source: "database", saved: equipment };
+}
+
 export function saveCooperativeRules(rules) {
-  if (getApiBaseUrl()) throw new Error("Backend belum menyediakan endpoint simpan aturan koperasi. Perubahan tidak disimpan ke database.");
-  state.coopRules = { ...state.coopRules, ...rules };
-  return getSnapshot();
+  void rules;
+  throw new Error("Backend/database belum menyediakan tabel dan endpoint aturan koperasi. Perubahan tidak disimpan.");
 }
 
 /** UC4: Daftar petani baru + blok lahan awal */
@@ -523,37 +554,33 @@ export async function createFarmer(payload, actor) {
   return farmer;
 }
 
-/** Ubah identitas dan status keanggotaan petani pada penyimpanan demo lokal. */
+/** Ubah identitas dan status anggota petani pada database. */
 export async function updateFarmer(farmerId, updates, actor) {
-  if (getApiBaseUrl()) throw new Error("Backend belum menyediakan endpoint PUT/PATCH /api/petani/:id. Perubahan tidak disimpan.");
-  return withFallback(
-    "/farmers",
-    () => {
-      const farmer = state.farmers.find((item) => item.id === farmerId);
-      if (!farmer) throw new Error("Data petani tidak ditemukan.");
-      Object.assign(farmer, {
-        name: String(updates.name || "").trim(),
-        phone: String(updates.phone || "").trim(),
-        region: String(updates.region || "").trim(),
-        membershipStatus: updates.membershipStatus,
-        dataConsent: Boolean(updates.dataConsent),
-      });
-      appendAuditLog({
-        actor: actor?.name || "Pengurus Koperasi",
-        role: actor?.role || "pengurus",
-        action: "ubah_data_petani",
-        decision: "updated",
-        farmerId: farmer.id,
-        farmerName: farmer.name,
-        reason: `Memperbarui data petani ${farmer.name}.`,
-      });
-      return getSnapshot();
+  const farmer = state.farmers.find((item) => String(item.id) === String(farmerId));
+  if (!farmer) throw new Error("Data petani tidak ditemukan di database.");
+  const [desa, kecamatan, kabupaten] = String(updates.region || "")
+    .split(",")
+    .map((part) => part.trim());
+  const row = await requestPricingApi(`/api/petani/${encodeURIComponent(farmerId)}`, {
+    method: "PATCH",
+    body: {
+      nama_lengkap: String(updates.name || "").trim(),
+      no_hp: String(updates.phone || "").trim(),
+      desa: desa || null,
+      kecamatan: kecamatan || null,
+      kabupaten: kabupaten || null,
+      status_anggota: updates.membershipStatus === "aktif" ? "member" : "non-member",
+      persetujuan_data: Boolean(updates.dataConsent),
     },
-    { method: "PATCH", body: updates },
-  );
+  });
+  const mapped = mapDatabaseFarmer({ ...row, blok_lahan: [] });
+  const updatedFarmer = { ...farmer, ...mapped, landBlocks: farmer.landBlocks, history: farmer.history };
+  state.farmers = state.farmers.map((item) => (String(item.id) === String(farmerId) ? updatedFarmer : item));
+  await tryCreateDatabaseAudit({ actor, decision: "ubah data petani", farmerId, reason: `Data petani ${updatedFarmer.name} diperbarui.` });
+  return { data: getSnapshot(), source: "database", farmer: updatedFarmer };
 }
 
-/** Simpan perubahan atau blok baru pada data petani demo lokal. */
+/** Tambahkan blok lahan baru ke database. */
 export async function saveFarmerLandBlock(farmerId, block, actor) {
   const farmer = state.farmers.find((item) => String(item.id) === String(farmerId));
   if (!farmer) throw new Error("Data petani tidak ditemukan.");
@@ -577,19 +604,15 @@ export async function saveFarmerLandBlock(farmerId, block, actor) {
 export async function createDraftTrackA({ farmerId, landBlockLabel, inputs, actor, recommendation: suppliedRecommendation = null }) {
   let aiRecommendation = suppliedRecommendation;
   if (!aiRecommendation) {
-    try {
-      aiRecommendation = await recommendPricing({
-        commodity: inputs.commodity,
-        quantityKg: inputs.netWeightKg,
-        operationalCost: Number(inputs.productionCostIdr || 0) + Number(inputs.transportCostIdr || 0) + Number(inputs.sortingCostIdr || 0) + Number(inputs.packagingCostIdr || 0),
-        shelfLifeDays: inputs.shelfLifeDays,
-      });
-    } catch (error) {
-      console.warn("[API Gemini] Menggunakan rekomendasi lokal:", error?.message || error);
-    }
+    aiRecommendation = await recommendPricing({
+      commodity: inputs.commodity,
+      quantityKg: inputs.netWeightKg,
+      operationalCost: Number(inputs.productionCostIdr || 0) + Number(inputs.transportCostIdr || 0) + Number(inputs.sortingCostIdr || 0) + Number(inputs.packagingCostIdr || 0),
+      shelfLifeDays: inputs.shelfLifeDays,
+    });
   }
 
-  if (getApiBaseUrl()) {
+  if (isDatabaseMode()) {
     const farmer = state.farmers.find((item) => String(item.id) === String(farmerId));
     if (!farmer) throw new Error("Pilih data petani yang tersimpan di database sebelum membuat draf.");
     const marketPrice = state.marketPrices.find((item) => item.commodity === inputs.commodity && item.grade === inputs.grade) || state.marketPrices.find((item) => item.commodity === inputs.commodity);
@@ -607,6 +630,7 @@ export async function createDraftTrackA({ farmerId, landBlockLabel, inputs, acto
       angka_masukan: {
         ...inputs,
         petani_id: farmer.id,
+        lot_panen_id: suppliedRecommendation?.harvestLot?.id || null,
         nama_petani: farmer.name,
         pembeli_id: buyer?.id || null,
         nama_pembeli: buyer?.name || null,
@@ -748,7 +772,7 @@ export async function createDraftTrackA({ farmerId, landBlockLabel, inputs, acto
 
 /** UC6: Susun draf rekomendasi Jalur B (Sewa Alat) */
 export async function createDraftTrackB({ farmerId, landBlockLabel, inputs, actor }) {
-  if (getApiBaseUrl()) {
+  if (isDatabaseMode()) {
     const farmer = state.farmers.find((item) => String(item.id) === String(farmerId));
     if (!farmer) throw new Error("Pilih data petani yang tersimpan di database sebelum membuat draf sewa.");
     const equipment = state.equipmentCatalog.find((item) => String(item.id) === String(inputs.equipmentId));
@@ -760,12 +784,23 @@ export async function createDraftTrackB({ farmerId, landBlockLabel, inputs, acto
       petani_id: farmer.id,
       blok_lahan_id: farmer.landBlocks[0]?.id || null,
       tanggal_sewa: inputs.startDate,
-      durasi: Number(inputs.durationDays) || 1,
-      luas_ha: Number(inputs.areaHa) || 1,
+      durasi: Number(inputs.durationDays),
+      luas_ha: Number(inputs.areaHa),
       total_biaya: computed.calculation.totalCostIdr,
       status: "DRAF",
     });
     state.rentalSchedules = [mapDatabaseRental(rental), ...state.rentalSchedules];
+    farmer.history = [
+      {
+        id: String(rental.id),
+        type: "sewa",
+        date: rental.tanggal_sewa,
+        summary: `Jadwal sewa alat · ${rental.durasi} hari`,
+        valueIdr: Number(rental.total_biaya) || 0,
+        status: String(rental.status || "DRAF").toLowerCase(),
+      },
+      ...(farmer.history || []),
+    ];
     const title = `Sewa ${equipment.name} (${inputs.durationDays} Hari)`;
     const reasoning = `Total biaya sewa Rp${computed.calculation.totalCostIdr.toLocaleString("id-ID")} mencakup komponen alat dan layanan yang dipilih.`;
     let savedDraft;
@@ -782,8 +817,8 @@ export async function createDraftTrackB({ farmerId, landBlockLabel, inputs, acto
           jadwal_sewa_id: rental.id,
           kode_blok: landBlockLabel,
           tanggal_sewa: inputs.startDate,
-          durasi: Number(inputs.durationDays) || 1,
-          luas_ha: Number(inputs.areaHa) || 1,
+          durasi: Number(inputs.durationDays),
+          luas_ha: Number(inputs.areaHa),
         },
         hasil_hitung: computed.calculation,
         alasan_ai: reasoning,
@@ -903,182 +938,19 @@ export async function createDraftTrackB({ farmerId, landBlockLabel, inputs, acto
 
 /** UC8: Ubah draf (hitung ulang & simpan versi baru) */
 export async function reviseDraft({ draftId, updatedInputs, note, actor }) {
-  if (getApiBaseUrl()) throw new Error("Backend belum menyediakan endpoint revisi draf_keputusan. Perubahan tidak disimpan.");
-  return withFallback(
-    `/drafts/${encodeURIComponent(draftId)}/revise`,
-    () => {
-      const target = state.drafts.find((d) => d.id === draftId);
-      if (!target) throw new Error("Draf tidak ditemukan");
-      const farmer = state.farmers.find((f) => f.id === target.farmerId);
-      const nextInputs = { ...target.inputs, ...updatedInputs };
-
-      let computed;
-      if (target.track === "A") {
-        const marketPrice = state.marketPrices.find((p) => p.commodity === nextInputs.commodity && p.grade === nextInputs.grade) || state.marketPrices.find((p) => p.commodity === nextInputs.commodity);
-        const buyer = state.buyers.find((b) => b.id === nextInputs.buyerId) || null;
-        computed = calculateTrackA({
-          inputs: nextInputs,
-          farmer,
-          buyer,
-          marketPrice,
-          coopFeePctDefault: state.coopRules.coopFeePct,
-        });
-      } else {
-        const equipment = state.equipmentCatalog.find((e) => e.id === nextInputs.equipmentId) || state.equipmentCatalog[0];
-        const provider = state.equipmentProviders.find((p) => p.id === equipment.providerId);
-        computed = calculateTrackB({
-          inputs: nextInputs,
-          farmer,
-          equipment,
-          provider,
-          weatherDays: state.weatherForecast.days,
-        });
-      }
-
-      target.inputs = nextInputs;
-      target.calculation = computed.calculation;
-      target.warnings = computed.warnings;
-      target.confidence = computed.confidence;
-      target.matchedEntity = computed.matchedEntity;
-      target.summaryForFarmer = computed.summaryForFarmer;
-      target.messageDraft = computed.messageDraft;
-      target.version += 1;
-      target.status = "pending_approval";
-      target.lockedPlan = null;
-      target.decisionNote = note || "Draf direvisi dan dihitung ulang oleh pengurus.";
-      target.updatedAt = new Date().toISOString();
-
-      appendAuditLog({
-        actor: actor?.name || "Pengurus Koperasi",
-        role: actor?.role || "pengurus",
-        action: "ubah_hitung_ulang",
-        decision: "revised",
-        draftId: target.id,
-        version: target.version,
-        farmerId: target.farmerId,
-        farmerName: target.farmerName,
-        reason: note || `Revisi angka/detail draf versi v${target.version}.`,
-      });
-
-      return target;
-    },
-    { method: "PATCH", body: { updatedInputs, note } },
-  );
+  void [draftId, updatedInputs, note, actor];
+  throw new Error("Backend belum menyediakan endpoint revisi draf_keputusan. Perubahan tidak disimpan.");
 }
 
 /** UC8: Setujui (kunci rencana) atau Tolak draf + catat audit log */
 export async function decideDraft({ draftId, status, note, actor }) {
-  if (getApiBaseUrl()) throw new Error("Backend belum menyediakan endpoint keputusan untuk draf_keputusan. Keputusan tidak disimpan.");
-  return withFallback(
-    `/drafts/${encodeURIComponent(draftId)}/decision`,
-    () => {
-      const target = state.drafts.find((d) => d.id === draftId);
-      if (!target) throw new Error("Draf tidak ditemukan");
-      const nowIso = new Date().toISOString();
-      const actorName = actor?.name || "Hendra Wijaya";
-
-      target.status = status;
-      target.decidedBy = actorName;
-      target.decidedAt = nowIso;
-      target.updatedAt = nowIso;
-      target.decisionNote = note || (status === "approved" ? "Disetujui dan rencana telah dikunci." : status === "rejected" ? "Ditolak oleh pengurus." : null);
-
-      if (status === "approved") {
-        const planCode = `RNC-${target.track}-2612-${String(state.drafts.filter((d) => d.status === "approved").length).padStart(2, "0")}`;
-        target.lockedPlan = {
-          lockedAt: nowIso,
-          lockedBy: actorName,
-          planCode,
-          messageSent: false,
-        };
-
-        // Tautkan ke riwayat profil petani
-        const farmer = state.farmers.find((f) => f.id === target.farmerId);
-        if (farmer) {
-          farmer.history.unshift({
-            id: `HIS-${Date.now()}`,
-            type: target.track === "A" ? "jual" : "sewa",
-            date: nowIso.slice(0, 10),
-            summary: target.title,
-            valueIdr: target.track === "A" ? target.calculation.netIncomeIdr : target.calculation.totalCostIdr,
-            status: "terkunci",
-          });
-        }
-
-        appendAuditLog({
-          actor: actorName,
-          role: actor?.role || "pengurus",
-          action: "setujui_dan_kunci",
-          decision: "approved",
-          draftId: target.id,
-          version: target.version,
-          farmerId: target.farmerId,
-          farmerName: target.farmerName,
-          reason: `${target.decisionNote} Rencana ${planCode} dikunci.`,
-        });
-      } else if (status === "rejected") {
-        target.lockedPlan = null;
-        appendAuditLog({
-          actor: actorName,
-          role: actor?.role || "pengurus",
-          action: "tolak_draf",
-          decision: "rejected",
-          draftId: target.id,
-          version: target.version,
-          farmerId: target.farmerId,
-          farmerName: target.farmerName,
-          reason: target.decisionNote,
-        });
-      } else {
-        target.lockedPlan = null;
-        appendAuditLog({
-          actor: actorName,
-          role: actor?.role || "pengurus",
-          action: "hitung_ulang",
-          decision: "pending_approval",
-          draftId: target.id,
-          version: target.version,
-          farmerId: target.farmerId,
-          farmerName: target.farmerName,
-          reason: note || "Dikembalikan ke antrean untuk tinjau ulang.",
-        });
-      }
-
-      return { draft: target, snapshot: getSnapshot() };
-    },
-    { method: "PATCH", body: { status, note } },
-  );
+  void [draftId, status, note, actor];
+  throw new Error("Backend belum menyediakan endpoint keputusan untuk draf_keputusan. Keputusan tidak disimpan.");
 }
 
-/** UC9: Tandai ringkasan / draf pesan telah dikirim ke pembeli/penyedia/petani */
 export async function markMessageSent({ draftId, recipient, actor }) {
-  if (getApiBaseUrl()) throw new Error("Backend belum menyediakan endpoint untuk menyimpan status pesan terkirim. Perubahan tidak disimpan.");
-  return withFallback(
-    `/drafts/${encodeURIComponent(draftId)}/send-message`,
-    () => {
-      const target = state.drafts.find((d) => d.id === draftId);
-      if (!target) throw new Error("Draf tidak ditemukan");
-      if (target.lockedPlan) {
-        target.lockedPlan.messageSent = true;
-      }
-      target.updatedAt = new Date().toISOString();
-
-      appendAuditLog({
-        actor: actor?.name || "Hendra Wijaya",
-        role: actor?.role || "pengurus",
-        action: "kirim_pesan",
-        decision: "sent",
-        draftId: target.id,
-        version: target.version,
-        farmerId: target.farmerId,
-        farmerName: target.farmerName,
-        reason: `Ringkasan & draf pesan dikirim ke ${recipient}.`,
-      });
-
-      return { draft: target, snapshot: getSnapshot() };
-    },
-    { method: "POST", body: { recipient } },
-  );
+  void [draftId, recipient, actor];
+  throw new Error("Backend belum menyediakan endpoint untuk menyimpan status pesan terkirim. Perubahan tidak disimpan.");
 }
 
 /** Ambil berita pertanian terkini dari endpoint backend. */
@@ -1096,21 +968,9 @@ function sortNewsNewestFirst(items) {
 }
 
 export async function fetchBeritaPertanian(limit = 5) {
-  try {
-    const payload = await requestJson(`/api/berita?limit=${encodeURIComponent(limit)}`);
-    if (payload?.status !== "success" || !Array.isArray(payload.data)) {
-      throw new Error("Respons berita dari server tidak valid");
-    }
-    if (payload.data.length > 0) {
-      return sortNewsNewestFirst(payload.data).map((item) => ({ ...item, isMockFallback: false }));
-    }
-  } catch (error) {
-    console.info("Berita contoh digunakan karena API berita tidak tersedia.", error);
-  }
-
-  return sortNewsNewestFirst(clone(newsFallback))
-    .slice(0, Math.max(0, Number(limit) || 0))
-    .map((item) => ({ ...item, isMockFallback: true }));
+  const payload = await requestJson(`/api/berita?limit=${encodeURIComponent(limit)}`);
+  if (payload?.status !== "success" || !Array.isArray(payload.data)) throw new Error("Respons berita dari server tidak valid");
+  return sortNewsNewestFirst(payload.data).slice(0, Math.max(0, Number(limit) || 0));
 }
 
 export async function fetchExchangeRate() {
@@ -1156,20 +1016,23 @@ function mapExchangeRates(data) {
   };
 
   const preferred = ["USD", "EUR", "SGD", "MYR", "JPY", "CNY", "GBP", "AUD"];
-  const rates = preferred
-    .filter((code) => Number.isFinite(Number(data.ratesToIdr?.[code])))
-    .map((code) => ({
-      code,
-      name: names[code],
-      rateToIdr: Number(data.ratesToIdr[code]),
-      changePct: 0,
-      direction: "flat",
-    }));
+  const rates =
+    data.source === "fallback"
+      ? []
+      : preferred
+          .filter((code) => Number.isFinite(Number(data.ratesToIdr?.[code])))
+          .map((code) => ({
+            code,
+            name: names[code],
+            rateToIdr: Number(data.ratesToIdr[code]),
+            changePct: 0,
+            direction: "flat",
+          }));
 
   return {
     base: "IDR",
-    source: data.source === "live" ? "Live API Kurs" : data.source === "cache" ? "Cache API Kurs" : "Fallback API Kurs",
-    updatedAt: data.updatedAt ? `${data.updatedAt}T00:00:00+07:00` : new Date().toISOString(),
+    source: data.source === "live" ? "Live API Kurs" : data.source === "cache" ? "Cache API Kurs" : "Kurs tidak tersedia",
+    updatedAt: data.source === "fallback" ? null : data.updatedAt ? `${data.updatedAt}T00:00:00+07:00` : null,
     rates,
   };
 }

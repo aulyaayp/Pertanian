@@ -9,7 +9,6 @@ import TanzoraLogo from "../components/TanzoraLogo.jsx";
 import { formatDateTimeWib, formatIdr, formatShortDate } from "../utils/formatters.js";
 import { formatNewsByline } from "../utils/news.js";
 import { fetchBeritaPertanian } from "../services/api.js";
-import { newsFallback } from "../data/mockData.js";
 
 const cardClass = "rounded-2xl border border-[#ECECD9] bg-white p-3.5 shadow-card";
 const primaryButtonClass =
@@ -78,19 +77,18 @@ export function PricesPage({ marketPrices, exchangeRates, onSaveManualPrice, onN
   const [period, setPeriod] = useState("Harian");
   const selectedPrice = marketPrices.find((item) => item.id === selectedPriceId);
   const [priceForm, setPriceForm] = useState(() => ({
-    commodity: selectedPrice?.commodity || "Bawang Merah",
-    grade: selectedPrice?.grade?.replace(/^Grade /, "") || "A",
-    tier: selectedPrice?.tier || "Produsen",
-    region: selectedPrice?.region || "Wilayah A",
-    pricePerKg: String(selectedPrice?.pricePerKg || 29000),
-    date: selectedPrice?.updatedAt?.slice(0, 10) || "2026-12-27",
-    source: "Pasar lokal",
+    commodity: selectedPrice?.commodity || "",
+    grade: selectedPrice?.grade?.replace(/^Grade /, "") || "",
+    tier: selectedPrice?.tier || "",
+    region: selectedPrice?.region || "",
+    pricePerKg: selectedPrice ? String(selectedPrice.pricePerKg) : "",
+    date: selectedPrice?.updatedAt?.slice(0, 10) || new Date().toISOString().slice(0, 10),
+    source: selectedPrice?.source || "",
   }));
 
   const submitPrice = async (event) => {
     event.preventDefault();
     await onSaveManualPrice({
-      priceId: selectedPriceId || "PRC-MANUAL-BMR",
       pricePerKg: Number(priceForm.pricePerKg),
       sourceNote: priceForm.source,
       details: { ...priceForm, grade: `Grade ${priceForm.grade}` },
@@ -124,6 +122,7 @@ export function PricesPage({ marketPrices, exchangeRates, onSaveManualPrice, onN
                   onChange={(event) => setPriceForm((current) => ({ ...current, [field.key]: event.target.value }))}
                   className="mt-1.5 h-7 w-full bg-transparent text-xs font-medium text-[#1C2B1D] outline-none"
                 >
+                  <option value="">Pilih {field.label.toLowerCase()}</option>
                   {field.options.map((option) => (
                     <option key={option} value={option}>
                       {option}
@@ -152,7 +151,7 @@ export function PricesPage({ marketPrices, exchangeRates, onSaveManualPrice, onN
 
   return (
     <div className="space-y-4">
-      <PageHeading title="Harga Pasar" subtitle={`Sumber acuan harga komoditas · ${source === "api" ? "Data terkini" : "Data contoh"}`} onBack={onBack} />
+      <PageHeading title="Harga Pasar" subtitle={`Sumber acuan harga komoditas · ${source === "database" ? "Data database" : source === "partial" ? "Database sebagian tidak tersedia" : "Data tidak tersedia"}`} onBack={onBack} />
       <div className="flex gap-2">
         {["Harian", "30 hari", "90 hari"].map((item) => (
           <button key={item} type="button" onClick={() => setPeriod(item)} className={`rounded-full px-4 py-2 text-[11px] font-semibold ${period === item ? "bg-[#374521] text-white" : "bg-white text-[#374521] border border-[#ECECD9]"}`}>
@@ -170,19 +169,23 @@ export function PricesPage({ marketPrices, exchangeRates, onSaveManualPrice, onN
             {isSyncing ? "Memuat…" : "Perbarui"}
           </button>
         </div>
-        <div className="h-28 grid grid-cols-6 items-end gap-2">
-          {marketPrices.slice(0, 6).map((item, index) => (
-            <div key={item.id} className="h-full flex flex-col items-center justify-end gap-1">
-              <div className={`w-full rounded-t-md ${index === 5 ? "bg-[#EFE842]" : "bg-[#AAA35D]"}`} style={{ height: `${Math.max(18, (item.pricePerKg / maxPrice) * 88)}%` }} />
-              <span className="w-full truncate text-center text-[8px] text-white/75">{item.shortName.split(" ")[0]}</span>
-            </div>
-          ))}
-        </div>
+        {marketPrices.length > 0 ? (
+          <div className="h-28 grid grid-cols-6 items-end gap-2">
+            {marketPrices.slice(0, 6).map((item, index) => (
+              <div key={item.id} className="h-full flex flex-col items-center justify-end gap-1">
+                <div className={`w-full rounded-t-md ${index === 5 ? "bg-[#EFE842]" : "bg-[#AAA35D]"}`} style={{ height: `${Math.max(18, (item.pricePerKg / maxPrice) * 88)}%` }} />
+                <span className="w-full truncate text-center text-[8px] text-white/75">{item.shortName.split(" ")[0]}</span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="rounded-xl bg-white/10 p-3 text-xs text-white/80">Belum ada harga pasar di database.</p>
+        )}
       </section>
       <section className="rounded-2xl bg-[#E8E7C4] px-4 py-3 text-[11px] text-[#374521]">
-        <p className="font-semibold">BMKG: hujan ringan · Kurs BI: diperbarui {formatShortDate(exchangeRates?.updatedAt) || "27/12"}</p>
+        <p className="font-semibold">Kurs valuta asing · {exchangeRates?.updatedAt ? `diperbarui ${formatShortDate(exchangeRates.updatedAt)}` : "belum tersedia dari server"}</p>
         <p className="mt-1 text-[10px]">
-          {exchangeRates?.source || "Kurs contoh"}
+          {exchangeRates?.source || "Kurs tidak tersedia"}
           {exchangeRates?.rates
             ?.slice(0, 3)
             .map((rate) => ` · ${rate.code} ${formatIdr(rate.rateToIdr)}`)
@@ -204,10 +207,11 @@ export function PricesPage({ marketPrices, exchangeRates, onSaveManualPrice, onN
               <span className={`text-[9px] font-semibold ${item.isStale ? "text-[#B45309]" : "text-[#16794A]"}`}>{item.isStale ? "Perlu diperbarui" : "Terkini"}</span>
             </div>
             <button type="button" onClick={() => onNavigate("/harga/input", { priceId: item.id })} className="ml-1 rounded-full bg-[#E8E7C4] px-2.5 py-1.5 text-[9px] font-bold text-[#374521]">
-              Ubah
+              Catat ulang
             </button>
           </article>
         ))}
+        {!marketPrices.length && <p className={`${cardClass} text-xs text-[#6B6E5C]`}>Belum ada baris harga pasar pada tabel database.</p>}
       </section>
       <button type="button" onClick={() => onNavigate("/harga/input")} className={primaryButtonClass}>
         Input harga lokal manual
@@ -215,12 +219,6 @@ export function PricesPage({ marketPrices, exchangeRates, onSaveManualPrice, onN
     </div>
   );
 }
-
-const INVOICE_RECORDS = [
-  { id: "INV-J-001", party: "PT Pangan Contoh", summary: "Rp4.920.000 · jatuh tempo 3 Jan 2027", status: "Belum lunas", route: "/invoice/INV-J-001/jual", badge: "bg-[#FFF1E2] text-[#B45309]" },
-  { id: "INV-S-001", party: "Bu Sari", summary: "Rp950.000 · sisa Rp665.000", status: "Uang muka", route: "/invoice/INV-S-001/sewa", badge: "bg-[#E8F0FD] text-[#1D5FC4]" },
-  { id: "NT-001", party: "Pak Budi", summary: "Diterima petani Rp4.464.000", status: "Menunggu", route: "/invoice/NT-001/nota", badge: "bg-[#E8F0FD] text-[#1D5FC4]" },
-];
 
 function InvoiceActions({ title }) {
   const [message, setMessage] = useState("");
@@ -250,148 +248,56 @@ function InvoiceActions({ title }) {
   );
 }
 
-function InvoiceDetail({ invoiceType, invoiceId, onBack }) {
-  const title = invoiceType === "jual" ? "Invoice Penjualan" : invoiceType === "sewa" ? "Invoice Sewa" : "Nota Petani";
-  const id = invoiceId || (invoiceType === "jual" ? "INV-J-001" : invoiceType === "sewa" ? "INV-S-001" : "NT-001");
-  const isRental = invoiceType === "sewa";
-  const isNote = invoiceType === "nota";
+export function InvoicesPage({ drafts = [], invoiceId, invoiceType, onNavigate, onBack }) {
+  const approvedDrafts = drafts.filter((draft) => draft.status === "approved");
+  const draft = approvedDrafts.find((item) => String(item.id) === String(invoiceId));
+
+  if (invoiceType) {
+    if (!draft) return <StateFeedback compact variant="search" title="Invoice tidak tersedia" description="Invoice hanya dapat ditampilkan dari draf database yang sudah disetujui." primaryLabel="Kembali" onPrimary={onBack} />;
+    const rental = draft.track === "B";
+    const amount = rental ? draft.calculation?.totalCostIdr : draft.calculation?.grossRevenueIdr;
+    const title = invoiceType === "nota" ? "Nota Petani" : rental ? "Invoice Sewa" : "Invoice Penjualan";
+    return (
+      <div className="space-y-4">
+        <PageHeading title={title} subtitle={draft.nomorDraf || draft.id} onBack={onBack} />
+        <article className={`${cardClass} space-y-3 text-xs`}>
+          <p>
+            Petani: <strong>{draft.farmerName || ""}</strong>
+          </p>
+          <p>{rental ? `Sewa: ${draft.commodity}` : `Komoditas: ${draft.commodity} · ${draft.quantityKg} kg`}</p>
+          <p>Tanggal: {formatShortDate(draft.createdAt)}</p>
+          <p className="border-t border-[#E3E5D5] pt-3 font-bold">Nilai dari hitungan database: {formatIdr(amount)}</p>
+          <p>Status: disetujui</p>
+        </article>
+        <InvoiceActions title={draft.title || draft.nomorDraf || draft.id} />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
-      <header className="print-hide flex items-center gap-3">
-        <BackButton onClick={onBack} />
-        <h1 className="text-lg font-bold text-[#374521]">{title}</h1>
-      </header>
-      <article className="rounded-2xl border border-[#ECECD9] bg-white p-4 text-[#141414] shadow-card print:shadow-none">
-        <div className="flex items-start justify-between border-b border-[#E3E5D5] pb-4">
-          {!isRental && <TanzoraLogo size="sm" />}
-          <div className="ml-auto text-right">
-            <p className="text-xs font-bold text-[#374521]">{id}</p>
-            <p className="mt-1 text-[10px] text-[#6B6E5C]">27 Des 2026</p>
-          </div>
-        </div>
-        <div className="space-y-5 py-4 text-xs">
-          <div>
-            <p className="text-[10px] text-[#6B6E5C]">Kepada</p>
-            <p className="mt-1 font-semibold">{isRental ? "Bu Sari · Blok B · 1,2 ha" : isNote ? "Pak Budi · PTN-001" : "PT Pangan Contoh"}</p>
-          </div>
-          {isRental ? (
-            <div className="space-y-3">
-              {[
-                ["Traktor, 1 hari (30 Des)", "Rp600.000"],
-                ["Operator", "Rp150.000"],
-                ["BBM", "Rp120.000"],
-                ["Antar-jemput", "Rp80.000"],
-              ].map(([label, amount]) => (
-                <div key={label} className="flex justify-between gap-3">
-                  <span>{label}</span>
-                  <span>{amount}</span>
-                </div>
-              ))}
-              <div className="space-y-3 rounded-lg bg-[#E8E7C4] p-3 font-bold text-[#374521]">
-                <div className="flex justify-between">
-                  <span>Total tagihan</span>
-                  <span>Rp950.000</span>
-                </div>
-                <div className="flex justify-between text-[11px] font-normal text-[#6B6E5C]">
-                  <span>Uang muka dibayar</span>
-                  <span>− Rp285.000</span>
-                </div>
-                <div className="flex justify-between text-[11px] text-[#141414]">
-                  <span>Sisa pembayaran</span>
-                  <span>Rp665.000</span>
-                </div>
-              </div>
-              <div className="flex justify-between text-[11px] text-[#6B6E5C]">
-                <span>Penyedia</span>
-                <span>Penyedia 1</span>
-              </div>
-            </div>
-          ) : isNote ? (
-            <div className="space-y-3">
-              <p>Cabai merah mutu A</p>
-              <div className="flex justify-between">
-                <span>120 kg × Rp41.000</span>
-                <span>Rp4.920.000</span>
-              </div>
-              <div className="flex justify-between rounded-lg bg-[#E8E7C4] p-3 font-bold text-[#374521]">
-                <span>Hasil penjualan</span>
-                <span>Rp4.920.000</span>
-              </div>
-              <p className="text-[11px] text-[#6B6E5C]">Dibayar setelah pembeli melunasi</p>
-              <p className="font-semibold">Potongan</p>
-              {[
-                ["Angkut", "− Rp150.000"],
-                ["Sortir dan kemas", "− Rp90.000"],
-                ["Susut", "− Rp120.000"],
-                ["Fee koperasi", "− Rp96.000"],
-              ].map(([label, amount]) => (
-                <div key={label} className="flex justify-between text-[11px]">
-                  <span>{label}</span>
-                  <span>{amount}</span>
-                </div>
-              ))}
-              <div className="flex justify-between border-t border-[#E3E5D5] pt-3 font-bold">
-                <span>Diterima petani</span>
-                <span>Rp4.464.000</span>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <p>Cabai merah mutu A</p>
-              <div className="flex justify-between">
-                <span>120 kg × Rp41.000</span>
-                <span>Rp4.920.000</span>
-              </div>
-              <div className="rounded-lg bg-[#E8E7C4] p-3 text-[13px] font-bold text-[#374521]">
-                <div className="flex justify-between">
-                  <span>Total tagihan</span>
-                  <span>Rp4.920.000</span>
-                </div>
-              </div>
-              <div className="flex justify-between text-[11px] text-[#6B6E5C]">
-                <span>Jatuh tempo (7 hari)</span>
-                <span>3 Jan 2027</span>
-              </div>
-            </div>
-          )}
-        </div>
-        <div className="flex items-center justify-between border-t border-[#E3E5D5] pt-4">
-          <span className={`rounded-full px-3 py-1.5 text-[10px] font-semibold ${isRental ? "bg-[#E8F0FD] text-[#1D5FC4]" : isNote ? "bg-[#FFF1E2] text-[#B45309]" : "bg-[#FFF1E2] text-[#B45309]"}`}>
-            {isRental ? "Uang muka" : isNote ? "Menunggu" : "Belum lunas"}
-          </span>
-          <span className="text-[10px] text-[#6B6E5C]">Data contoh</span>
-        </div>
-      </article>
-      <InvoiceActions title={title} />
+      <PageHeading title="Invoice" subtitle="Disusun dari draf tersimpan dan disetujui" onBack={onBack} />
+      {approvedDrafts.map((item) => {
+        const type = item.track === "B" ? "sewa" : "jual";
+        return (
+          <button key={item.id} type="button" onClick={() => onNavigate(`/invoice/${encodeURIComponent(item.id)}/${type}`)} className={`${cardClass} block min-h-24 w-full space-y-2 text-left transition hover:border-[#AAA35D]`}>
+            <span className="block text-[13px] font-semibold text-[#141414]">
+              {item.nomorDraf || item.id} · {item.farmerName || ""}
+            </span>
+            <span className="block text-[11px] text-[#6B6E5C]">
+              {item.title || item.commodity} · {formatShortDate(item.createdAt)}
+            </span>
+            <span className="inline-flex rounded-full bg-[#E7F6EC] px-3 py-1 text-[10px] font-semibold text-[#16794A]">Disetujui</span>
+          </button>
+        );
+      })}
+      {!approvedDrafts.length && <p className={`${cardClass} text-xs text-[#6B6E5C]`}>Belum ada draf disetujui di database. Tabel invoice tidak tersedia pada skema saat ini.</p>}
     </div>
   );
 }
 
-export function InvoicesPage({ invoiceId, invoiceType, onNavigate, onBack }) {
-  if (invoiceType) return <InvoiceDetail invoiceType={invoiceType} invoiceId={invoiceId} onBack={onBack} />;
-  return (
-    <div className="space-y-4">
-      <PageHeading title="Invoice" subtitle="Daftar invoice dan nota" onBack={onBack} />
-      {INVOICE_RECORDS.map((invoice) => (
-        <button key={invoice.id} type="button" onClick={() => onNavigate(invoice.route)} className={`${cardClass} block min-h-24 w-full space-y-2 text-left transition hover:border-[#AAA35D]`}>
-          <span className="block text-[13px] font-semibold text-[#141414]">
-            {invoice.id} · {invoice.party}
-          </span>
-          <span className="block text-[11px] text-[#6B6E5C]">{invoice.summary}</span>
-          <span className={`inline-flex rounded-full px-3 py-1 text-[10px] font-semibold ${invoice.badge}`}>{invoice.status}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function EquipmentSchedulePage({ equipment, onBack, onNavigate }) {
-  const bookedDates = equipment.bookedDates || [];
-  const scheduleRows = [
-    { id: "JDW-001", status: "Diajukan", start: bookedDates[0] || "2026-12-30", end: bookedDates[0] || "2026-12-30" },
-    { id: "JDW-002", status: "Terpakai", start: bookedDates[1] || "2027-01-02", end: bookedDates[1] || "2027-01-02" },
-    { id: "JDW-003", status: "Kosong", start: "2027-01-03", end: "2027-01-04" },
-  ];
+function EquipmentSchedulePage({ equipment, rentals, onBack, onNavigate }) {
+  const scheduleRows = rentals.filter((rental) => String(rental.equipmentId) === String(equipment.id));
 
   return (
     <div className="space-y-3">
@@ -399,14 +305,15 @@ function EquipmentSchedulePage({ equipment, onBack, onNavigate }) {
       {scheduleRows.map((row) => (
         <article key={row.id} className={`${cardClass} flex items-center justify-between gap-3`}>
           <div>
-            <h2 className="text-xs font-bold text-[#1C2B1D]">{row.id}</h2>
+            <h2 className="text-xs font-bold text-[#1C2B1D]">Jadwal #{row.id}</h2>
             <p className="mt-1 text-[10px] text-[#6B6E5C]">
-              Mulai {formatShortDate(row.start)} · selesai {formatShortDate(row.end)}
+              Mulai {formatShortDate(row.startDate)} · {row.durationDays} hari · {row.areaHa} ha
             </p>
           </div>
           <span className="rounded-full bg-[#E8E7C4] px-2.5 py-1 text-[9px] font-semibold text-[#374521]">{row.status}</span>
         </article>
       ))}
+      {!scheduleRows.length && <p className={`${cardClass} text-xs text-[#6B6E5C]`}>Belum ada jadwal sewa untuk alat ini di database.</p>}
       <button type="button" onClick={() => onNavigate("/sewa")} className={primaryButtonClass}>
         + Tambah jadwal
       </button>
@@ -414,22 +321,38 @@ function EquipmentSchedulePage({ equipment, onBack, onNavigate }) {
   );
 }
 
-export function DirectoriesPage({ buyers, equipmentProviders, equipmentCatalog, initialSection = "buyers", equipmentId = null, buyerId = null, onNavigate, onSaveBuyerRequirements, onBack }) {
+export function DirectoriesPage({
+  buyers,
+  equipmentProviders,
+  equipmentCatalog,
+  rentalSchedules = [],
+  initialSection = "buyers",
+  equipmentId = null,
+  buyerId = null,
+  onNavigate,
+  onSaveBuyerRequirements,
+  onCreateBuyer,
+  onCreateProvider,
+  onCreateEquipment,
+  onBack,
+}) {
   const [section, setSection] = useState(initialSection);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createForm, setCreateForm] = useState({});
+  const [createError, setCreateError] = useState("");
   const selectedEquipment = equipmentCatalog.find((item) => item.id === equipmentId);
   const selectedBuyer = buyers.find((item) => String(item.id) === String(buyerId));
   const [buyerForm, setBuyerForm] = useState(() =>
     selectedBuyer
       ? {
-          commodity: selectedBuyer.commodity,
-          grade: selectedBuyer.acceptedGrades?.[0]?.replace(/^Grade /, "") || "A",
-          volumeKg: String(selectedBuyer.minVolumeKg || 200),
-          maxPricePerKg: String(selectedBuyer.maxPricePerKg || 43000),
-          paymentTermDays: String(selectedBuyer.paymentTermDays || 7),
-          paymentMethod: selectedBuyer.paymentTerm || "Transfer dalam 7 hari",
+          commodity: selectedBuyer.commodity || "",
+          grade: selectedBuyer.acceptedGrades?.[0]?.replace(/^Grade /, "") || "",
+          volumeKg: selectedBuyer.maxVolumeKg ? String(selectedBuyer.maxVolumeKg) : "",
+          maxPricePerKg: selectedBuyer.maxPricePerKg ? String(selectedBuyer.maxPricePerKg) : "",
+          paymentMethod: selectedBuyer.paymentTerm === "Belum ditentukan" ? "" : selectedBuyer.paymentTerm || "",
           deliveryLocation: selectedBuyer.region || "",
-          pickupSchedule: selectedBuyer.pickupSchedule || "",
-          validUntil: selectedBuyer.validUntil || "2027-01-10",
+          pickupSchedule: selectedBuyer.pickupSchedule === "Belum ditentukan" ? "" : selectedBuyer.pickupSchedule || "",
+          validUntil: selectedBuyer.validUntil || "",
         }
       : {},
   );
@@ -438,10 +361,50 @@ export function DirectoriesPage({ buyers, equipmentProviders, equipmentCatalog, 
     { id: "providers", label: "Penyedia" },
     { id: "equipment", label: "Alat" },
   ];
+  const createFields =
+    section === "buyers"
+      ? [
+          { key: "name", label: "Nama usaha" },
+          { key: "nib", label: "NIB", required: false },
+          { key: "address", label: "Alamat" },
+          { key: "contact", label: "Kontak" },
+        ]
+      : section === "providers"
+        ? [
+            { key: "name", label: "Nama penyedia" },
+            { key: "contact", label: "Kontak" },
+            { key: "region", label: "Wilayah layanan" },
+          ]
+        : [
+            { key: "providerId", label: "Penyedia", type: "select", options: equipmentProviders.map((provider) => ({ value: provider.id, label: provider.name })) },
+            { key: "type", label: "Jenis alat" },
+            { key: "capacity", label: "Kapasitas", required: false },
+            { key: "rate", label: "Tarif", type: "number" },
+            { key: "billingUnit", label: "Satuan tarif" },
+            { key: "operatorFee", label: "Biaya operator", type: "number", required: false },
+            { key: "fuelCost", label: "Biaya BBM", type: "number", required: false },
+            { key: "deliveryFee", label: "Biaya antar-jemput", type: "number", required: false },
+            { key: "downPayment", label: "Uang muka", type: "number", required: false },
+            { key: "fine", label: "Denda", type: "number", required: false },
+            { key: "cancellationTerms", label: "Ketentuan pembatalan", required: false },
+          ];
+
+  const submitCreate = async (event) => {
+    event.preventDefault();
+    setCreateError("");
+    const handler = section === "buyers" ? onCreateBuyer : section === "providers" ? onCreateProvider : onCreateEquipment;
+    try {
+      await handler(createForm);
+      setCreateOpen(false);
+      setCreateForm({});
+    } catch (error) {
+      setCreateError(error?.message || "Gagal menyimpan data ke database.");
+    }
+  };
 
   if (equipmentId) {
     return selectedEquipment ? (
-      <EquipmentSchedulePage equipment={selectedEquipment} onBack={onBack} onNavigate={onNavigate} />
+      <EquipmentSchedulePage equipment={selectedEquipment} rentals={rentalSchedules} onBack={onBack} onNavigate={onNavigate} />
     ) : (
       <StateFeedback compact variant="search" title="Alat tidak ditemukan" description="Kembali ke daftar penyedia dan alat." primaryLabel="Kembali" onPrimary={onBack} />
     );
@@ -474,10 +437,12 @@ export function DirectoriesPage({ buyers, equipmentProviders, equipmentCatalog, 
               {field.label}
               {field.type === "select" ? (
                 <select
+                  required
                   value={buyerForm[field.key]}
                   onChange={(event) => setBuyerForm((current) => ({ ...current, [field.key]: event.target.value }))}
                   className="mt-1.5 h-7 w-full bg-transparent text-xs font-medium text-[#1C2B1D] outline-none"
                 >
+                  <option value="">Pilih {field.label.toLowerCase()}</option>
                   {field.options.map((option) => (
                     <option key={option} value={option}>
                       {option}
@@ -525,6 +490,59 @@ export function DirectoriesPage({ buyers, equipmentProviders, equipmentCatalog, 
           ))}
         </div>
       )}
+      <button
+        type="button"
+        onClick={() => {
+          setCreateOpen((open) => !open);
+          setCreateError("");
+          setCreateForm({});
+        }}
+        className={primaryButtonClass}
+      >
+        {createOpen ? "Tutup form" : section === "buyers" ? "+ Tambah pembeli" : section === "providers" ? "+ Tambah penyedia" : "+ Tambah alat"}
+      </button>
+      {createOpen && (
+        <form onSubmit={submitCreate} className={`${cardClass} space-y-2.5`}>
+          {createFields.map((field) => (
+            <label key={field.key} className="block text-[10px] text-[#6B6E5C]">
+              {field.label}
+              {field.type === "select" ? (
+                <select
+                  required
+                  value={createForm[field.key] || ""}
+                  onChange={(event) => setCreateForm((current) => ({ ...current, [field.key]: event.target.value }))}
+                  className="mt-1.5 h-9 w-full rounded-lg bg-[#F8F8F1] px-2 text-xs text-[#1C2B1D]"
+                >
+                  <option value="">Pilih penyedia dari database</option>
+                  {field.options.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  required={field.required !== false}
+                  type={field.type || "text"}
+                  min={field.type === "number" ? "0" : undefined}
+                  value={createForm[field.key] || ""}
+                  onChange={(event) => setCreateForm((current) => ({ ...current, [field.key]: event.target.value }))}
+                  className="mt-1.5 h-9 w-full rounded-lg bg-[#F8F8F1] px-2 text-xs text-[#1C2B1D]"
+                />
+              )}
+            </label>
+          ))}
+          {createError && (
+            <p role="alert" className="text-[11px] text-[#9F2525]">
+              {createError}
+            </p>
+          )}
+          {section === "equipment" && !equipmentProviders.length && <p className="text-[11px] text-[#9F2525]">Tambahkan penyedia terlebih dahulu agar alat dapat ditautkan ke database.</p>}
+          <button type="submit" disabled={section === "equipment" && !equipmentProviders.length} className={primaryButtonClass}>
+            Simpan ke database
+          </button>
+        </form>
+      )}
       {section === "buyers" &&
         buyers.map((buyer) => (
           <button key={buyer.id} type="button" onClick={() => onNavigate(`/pembeli/${encodeURIComponent(buyer.id)}`)} className={`${cardClass} block w-full space-y-2 text-left transition hover:border-[#AAA35D]`}>
@@ -540,6 +558,7 @@ export function DirectoriesPage({ buyers, equipmentProviders, equipmentCatalog, 
             </span>
           </button>
         ))}
+      {section === "buyers" && !buyers.length && <p className={`${cardClass} text-xs text-[#6B6E5C]`}>Belum ada pembeli di database.</p>}
       {section === "providers" &&
         equipmentProviders.map((provider) => (
           <article key={provider.id} className={`${cardClass} space-y-1.5`}>
@@ -552,6 +571,7 @@ export function DirectoriesPage({ buyers, equipmentProviders, equipmentCatalog, 
             </p>
           </article>
         ))}
+      {section === "providers" && !equipmentProviders.length && <p className={`${cardClass} text-xs text-[#6B6E5C]`}>Belum ada penyedia alat di database.</p>}
       {section === "equipment" && (
         <>
           <section className="space-y-2">
@@ -583,9 +603,7 @@ export function DirectoriesPage({ buyers, equipmentProviders, equipmentCatalog, 
               </button>
             ))}
           </section>
-          <button type="button" onClick={() => equipmentCatalog[0] && onNavigate(`/alat/${encodeURIComponent(equipmentCatalog[0].id)}/jadwal`)} className={primaryButtonClass}>
-            + Tambah alat
-          </button>
+          {!equipmentCatalog.length && <p className={`${cardClass} text-xs text-[#6B6E5C]`}>Belum ada alat pertanian di database.</p>}
         </>
       )}
     </div>
@@ -593,7 +611,7 @@ export function DirectoriesPage({ buyers, equipmentProviders, equipmentCatalog, 
 }
 
 export function ReportsPage({ drafts, farmersCount, auditLogs, onNavigate, onBack }) {
-  const [period, setPeriod] = useState("1–27 Des 2026");
+  const [period, setPeriod] = useState("Semua data database");
   const [reportType, setReportType] = useState("Penjualan dan sewa");
   const [printDate, setPrintDate] = useState("");
   const approved = drafts.filter((draft) => draft.status === "approved").length;
@@ -632,7 +650,7 @@ export function ReportsPage({ drafts, farmersCount, auditLogs, onNavigate, onBac
       <label className="block rounded-[14px] bg-white px-3.5 py-2.5 text-[10px] text-[#6B6E5C]">
         Periode
         <select value={period} onChange={(event) => setPeriod(event.target.value)} className="mt-1.5 h-7 w-full bg-transparent text-xs font-medium text-[#1C2B1D] outline-none">
-          {["1–27 Des 2026", "30 hari terakhir", "90 hari terakhir"].map((item) => (
+          {["Semua data database"].map((item) => (
             <option key={item}>{item}</option>
           ))}
         </select>
@@ -695,7 +713,7 @@ export function AccountPage({ user, onLogout, onChangePassword, onBack }) {
   const [passwordForm, setPasswordForm] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" });
   const [passwordMessage, setPasswordMessage] = useState("");
   const fields = [
-    { label: "ID pengguna", value: user.id || "USR-001" },
+    { label: "ID pengguna", value: user.id || "" },
     { label: "Nama", value: user.name },
     { label: "Username", value: user.username || user.email },
     { label: "Peran", value: user.roleLabel },
@@ -714,7 +732,7 @@ export function AccountPage({ user, onLogout, onChangePassword, onBack }) {
     }
     try {
       onChangePassword({ userId: user.id, currentPassword: passwordForm.currentPassword, newPassword: passwordForm.newPassword });
-      setPasswordMessage("Kata sandi contoh berhasil diubah.");
+      setPasswordMessage("Kata sandi berhasil diubah.");
       setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
       setIsChangingPassword(false);
     } catch (error) {
@@ -799,12 +817,12 @@ export function NewsPage({ onBack }) {
         const items = await fetchBeritaPertanian(20);
         if (isMounted) {
           setBerita(items);
-          setError(items.some((item) => item.isMockFallback) ? "Berita contoh ditampilkan karena berita terkini belum tersedia." : "");
+          setError("");
         }
       } catch (fetchError) {
         if (isMounted) {
-          setBerita(newsFallback.map((item) => ({ ...item, isMockFallback: true })));
-          setError(fetchError?.message || "Berita contoh ditampilkan karena berita terkini belum tersedia.");
+          setBerita([]);
+          setError(fetchError?.message || "Berita gagal dimuat dari server.");
         }
       } finally {
         isFetching = false;
@@ -863,7 +881,7 @@ export function NewsPage({ onBack }) {
       )}
       {!loading && error && (
         <div role="status" className="rounded-2xl border border-[#E2E2D4] bg-[#F4F2D3] p-3.5 text-xs text-[#6B6E5C]">
-          {error} Berita contoh ditampilkan sebagai pengganti.
+          {error}
         </div>
       )}
       {!loading && visibleNews.length === 0 && <div className={`${cardClass} text-xs text-[#6B6E5C]`}>Belum ada berita pada kategori ini.</div>}

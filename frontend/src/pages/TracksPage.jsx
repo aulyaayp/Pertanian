@@ -24,12 +24,14 @@ export default function TracksPage({
   equipmentProviders,
   coopRules,
   onRecommend,
+  onSaveManualPrice,
   onCreateDraftA,
   onNavigate,
   onCreateDraftB,
   isSubmitting = false,
 }) {
   const track = initialTrack;
+  const [today] = useState(() => new Date().toISOString().slice(0, 10));
   const [farmerId, setFarmerId] = useState(initialFarmerId || farmers[0]?.id || "");
   const [equipmentTypeFilter, setEquipmentTypeFilter] = useState("Semua");
   const [recommendation, setRecommendation] = useState(null);
@@ -39,33 +41,33 @@ export default function TracksPage({
 
   // State Jalur A (Jual Panen)
   const [formA, setFormA] = useState({
-    commodity: marketPrices[0]?.commodity || "Padi Gabah Kering Giling",
-    grade: marketPrices[0]?.grade || "Grade A",
-    netWeightKg: "1000",
-    harvestDate: "2026-12-30",
-    shelfLifeDays: "30",
-    productionCostIdr: "4200000",
-    transportCostIdr: "350000",
-    sortingCostIdr: "150000",
-    packagingCostIdr: "180000",
-    shrinkagePct: String(coopRules.defaultShrinkagePct),
-    coopFeePct: String(coopRules.coopFeePct),
+    commodity: marketPrices[0]?.commodity || "",
+    grade: marketPrices[0]?.grade || "",
+    netWeightKg: "",
+    harvestDate: today,
+    shelfLifeDays: "",
+    productionCostIdr: "",
+    transportCostIdr: "",
+    sortingCostIdr: "",
+    packagingCostIdr: "",
+    shrinkagePct: String(coopRules.defaultShrinkagePct ?? ""),
+    coopFeePct: String(coopRules.coopFeePct ?? ""),
     manualPriceUsed: false,
     manualPricePerKg: "",
-    manualPriceSource: "Survei Pasar Lokal",
+    manualPriceSource: "",
     buyerId: buyers[0]?.id || "",
   });
 
   // State Jalur B (Sewa Alat)
   const [formB, setFormB] = useState({
     equipmentId: equipmentCatalog[0]?.id || "",
-    startDate: "2027-01-01",
-    durationDays: "2",
-    areaHa: String(selectedFarmer?.landBlocks[0]?.areaHa || 1.5),
+    startDate: today,
+    durationDays: "",
+    areaHa: String(selectedFarmer?.landBlocks[0]?.areaHa || ""),
     location: selectedFarmer?.landBlocks[0]?.location || selectedFarmer?.region || "",
-    needOperator: true,
-    includeFuel: true,
-    includeDelivery: true,
+    needOperator: false,
+    includeFuel: false,
+    includeDelivery: false,
   });
 
   const activeMarketPrice = useMemo(() => marketPrices.find((p) => p.commodity === formA.commodity && p.grade === formA.grade) || marketPrices.find((p) => p.commodity === formA.commodity), [marketPrices, formA.commodity, formA.grade]);
@@ -116,8 +118,8 @@ export default function TracksPage({
       calculateTrackB({
         inputs: {
           ...formB,
-          durationDays: Number(formB.durationDays) || 1,
-          areaHa: Number(formB.areaHa) || 1,
+          durationDays: Number(formB.durationDays),
+          areaHa: Number(formB.areaHa),
         },
         farmer: selectedFarmer,
         equipment: selectedEquipment,
@@ -139,7 +141,7 @@ export default function TracksPage({
     if (f) {
       setFormB((prev) => ({
         ...prev,
-        areaHa: String(f.landBlocks[0]?.areaHa || 1.0),
+        areaHa: String(f.landBlocks[0]?.areaHa || ""),
         location: f.landBlocks[0]?.location || f.region,
       }));
     }
@@ -152,9 +154,9 @@ export default function TracksPage({
       ...prev,
       commodity: nextCommodity,
       grade: matchedPrice?.grade || prev.grade,
-      shelfLifeDays: String(matchedPrice?.shelfLifeHintDays || 30),
+      shelfLifeDays: matchedPrice?.shelfLifeHintDays ? String(matchedPrice.shelfLifeHintDays) : "",
       manualPriceUsed: Boolean(matchedPrice?.isStale),
-      manualPricePerKg: matchedPrice ? String(matchedPrice.pricePerKg) : "",
+      manualPricePerKg: matchedPrice?.isStale ? String(matchedPrice.pricePerKg) : "",
       buyerId: matchedBuyer?.id || "",
     }));
   };
@@ -163,6 +165,15 @@ export default function TracksPage({
     e.preventDefault();
     setRecommendationError("");
     try {
+      if (formA.manualPriceUsed) {
+        const price = Number(formA.manualPricePerKg);
+        if (!Number.isFinite(price) || price <= 0) throw new Error("Harga manual harus diisi sebelum disimpan.");
+        await onSaveManualPrice({
+          pricePerKg: price,
+          sourceNote: formA.manualPriceSource,
+          details: { commodity: formA.commodity, grade: formA.grade, region: selectedFarmer.region, tier: "produsen", date: today },
+        });
+      }
       const result = await onRecommend({
         commodity: formA.commodity,
         quantityKg: Number(formA.netWeightKg),
@@ -207,16 +218,46 @@ export default function TracksPage({
   const handleSubmitB = async (e) => {
     e.preventDefault();
     if (!selectedFarmer) return;
-    await onCreateDraftB({
-      farmerId: selectedFarmer.id,
-      landBlockLabel: selectedFarmer.landBlocks[0]?.label || "-",
-      inputs: {
-        ...formB,
-        durationDays: Number(formB.durationDays) || 1,
-        areaHa: Number(formB.areaHa) || 1,
-      },
-    });
+    setRecommendationError("");
+    try {
+      await onCreateDraftB({
+        farmerId: selectedFarmer.id,
+        landBlockLabel: selectedFarmer.landBlocks[0]?.label || "",
+        inputs: {
+          ...formB,
+          durationDays: Number(formB.durationDays),
+          areaHa: Number(formB.areaHa),
+        },
+      });
+    } catch (error) {
+      setRecommendationError(error?.message || "Jadwal/draf sewa gagal disimpan ke database.");
+    }
   };
+
+  if (!selectedFarmer) {
+    return (
+      <StateFeedback
+        compact
+        variant="search"
+        title="Belum ada data petani"
+        description="Data petani perlu dimuat dari database sebelum membuat lot panen atau jadwal sewa."
+        primaryLabel="Tambah petani"
+        onPrimary={() => onNavigate("/petani/baru")}
+      />
+    );
+  }
+  if (track === "B" && !equipmentCatalog.length) {
+    return (
+      <StateFeedback
+        compact
+        variant="search"
+        title="Belum ada alat di database"
+        description="Tambahkan data penyedia dan alat terlebih dahulu. Data contoh tidak digunakan."
+        primaryLabel="Buka katalog alat"
+        onPrimary={() => onNavigate("/alat")}
+      />
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -309,13 +350,12 @@ export default function TracksPage({
             <div className="bg-white rounded-2xl border border-[#E2E2D4] px-3.5 py-2.5 flex items-center justify-between gap-2.5 shadow-[0_2px_8px_rgba(55,69,33,0.03)]">
               <div className="flex-1 min-w-0">
                 <label className="block text-[11px] text-[#6B6E5C]">Komoditas</label>
-                <select value={formA.commodity} onChange={(e) => handleChangeCommodity(e.target.value)} className="w-full bg-white pt-0.5 text-sm font-bold text-[#141414] focus:outline-none">
-                  {[...new Set(marketPrices.map((p) => p.commodity))].map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
+                <input list="track-a-commodities" required value={formA.commodity} onChange={(e) => handleChangeCommodity(e.target.value)} className="w-full bg-white pt-0.5 text-sm font-bold text-[#141414] focus:outline-none" />
+                <datalist id="track-a-commodities">
+                  {[...new Set(marketPrices.map((p) => p.commodity))].map((commodity) => (
+                    <option key={commodity} value={commodity} />
                   ))}
-                </select>
+                </datalist>
               </div>
               <CommodityBadge name={formA.commodity} track="A" size="md" />
             </div>
@@ -323,12 +363,7 @@ export default function TracksPage({
             <div className="grid grid-cols-2 gap-2.5">
               <div className="bg-white rounded-2xl border border-[#E2E2D4] px-3.5 py-2.5">
                 <label className="block text-[11px] text-[#6B6E5C]">Mutu</label>
-                <select value={formA.grade} onChange={(e) => setFormA({ ...formA, grade: e.target.value })} className="w-full bg-white pt-0.5 text-xs font-bold text-[#141414] focus:outline-none">
-                  <option value="Grade AA">Grade AA</option>
-                  <option value="Grade A">Grade A</option>
-                  <option value="Premium">Premium</option>
-                  <option value="Grade B">Grade B</option>
-                </select>
+                <input required value={formA.grade} onChange={(e) => setFormA({ ...formA, grade: e.target.value })} placeholder="Isi mutu" className="w-full bg-white pt-0.5 text-xs font-bold text-[#141414] focus:outline-none" />
               </div>
               <div className="bg-white rounded-2xl border border-[#E2E2D4] px-3.5 py-2.5">
                 <label className="block text-[11px] text-[#6B6E5C]">Berat bersih (kg)</label>
@@ -400,7 +435,7 @@ export default function TracksPage({
                       setFormA({
                         ...formA,
                         manualPriceUsed: e.target.checked,
-                        manualPricePerKg: formA.manualPricePerKg || String(activeMarketPrice?.pricePerKg || 0),
+                        manualPricePerKg: formA.manualPricePerKg || (activeMarketPrice ? String(activeMarketPrice.pricePerKg) : ""),
                       })
                     }
                     className="accent-[#374521]"
@@ -431,17 +466,15 @@ export default function TracksPage({
                     </div>
                     <div className="bg-white rounded-2xl border border-[#E2E2D4] px-3.5 py-2.5">
                       <label className="block text-[11px] text-[#6B6E5C]">Sumber lokal</label>
-                      <input type="text" value={formA.manualPriceSource} onChange={(e) => setFormA({ ...formA, manualPriceSource: e.target.value })} className="w-full pt-0.5 text-xs font-medium text-[#141414] focus:outline-none" />
+                      <input type="text" required value={formA.manualPriceSource} onChange={(e) => setFormA({ ...formA, manualPriceSource: e.target.value })} className="w-full pt-0.5 text-xs font-medium text-[#141414] focus:outline-none" />
                     </div>
                   </div>
                 </div>
               ) : (
                 <div className="bg-white rounded-2xl border border-[#ECECD9] px-3.5 py-3 flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-[#141414] truncate">
-                      {activeMarketPrice?.source || "Harga Pasar"} · {formatIdr(activeMarketPrice?.pricePerKg || 0)}/kg
-                    </p>
-                    <p className="text-[10px] text-[#6B6E5C]">Diperbarui {activeMarketPrice ? formatShortDate(activeMarketPrice.updatedAt) : "-"}</p>
+                    <p className="text-xs font-bold text-[#141414] truncate">{activeMarketPrice ? `${activeMarketPrice.source} · ${formatIdr(activeMarketPrice.pricePerKg)}/kg` : "Belum ada harga acuan di database"}</p>
+                    <p className="text-[10px] text-[#6B6E5C]">{activeMarketPrice ? `Diperbarui ${formatShortDate(activeMarketPrice.updatedAt)}` : "Input harga pasar agar acuan tersedia"}</p>
                   </div>
                   <span className={`shrink-0 text-[10px] font-bold px-2.5 py-1 rounded-full ${activeMarketPrice?.isStale ? "bg-[#EFE842] text-[#374521]" : "bg-[#3EE589] text-[#143D25]"}`}>
                     {activeMarketPrice?.isStale ? "Basi" : "Baru"}
@@ -609,6 +642,11 @@ export default function TracksPage({
       ) : (
         /* ==================== JALUR B: SEWA ALAT (`05 · Jalur B · Sewa Alat.png`) ==================== */
         <form onSubmit={handleSubmitB} className="space-y-4">
+          {recommendationError && (
+            <p role="alert" className="rounded-xl border border-[#F1C7C7] bg-[#FDE8E8] p-3 text-xs text-[#9F2525]">
+              {recommendationError}
+            </p>
+          )}
           {/* Pill filter jenis alat */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
             {equipmentTypes.map((typeLabel) => {
@@ -721,7 +759,7 @@ export default function TracksPage({
                   Ketersediaan {formB.durationDays} hari mulai {formatShortDate(formB.startDate)}
                 </p>
                 <div className="flex flex-wrap gap-1.5">
-                  {Array.from({ length: Math.min(Number(formB.durationDays) || 1, 14) }, (_, index) => {
+                  {Array.from({ length: Math.min(Number(formB.durationDays) || 0, 14) }, (_, index) => {
                     const date = new Date(`${formB.startDate}T00:00:00`);
                     date.setDate(date.getDate() + index);
                     const day = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
