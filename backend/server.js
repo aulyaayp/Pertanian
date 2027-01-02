@@ -599,6 +599,62 @@ app.patch("/api/admin/users/:id/approve", async (req, res) => {
   }
 });
 
+// 11. Data Petani (ambil semua & tambah petani baru)
+app.get("/api/petani", async (req, res) => {
+  try {
+    const result = await pool.query("SELECT * FROM petani ORDER BY created_at DESC");
+    res.json({ status: "success", data: result.rows });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ status: "error", message: "Gagal mengambil data petani." });
+  }
+});
+
+app.post("/api/petani", async (req, res) => {
+  try {
+    const {
+      nama_lengkap,
+      no_hp,
+      wilayah,
+      luas_lahan_ha,
+      blok_lahan_awal,
+      komoditas_utama,
+      status_anggota,
+      persetujuan_data,
+    } = req.body;
+
+    if (!nama_lengkap || !wilayah || !komoditas_utama) {
+      return res.status(400).json({
+        status: "error",
+        message: "Nama lengkap, wilayah, dan komoditas utama wajib diisi.",
+      });
+    }
+
+    const result = await pool.query(
+      `INSERT INTO petani (
+        nama_lengkap, no_hp, wilayah, luas_lahan_ha,
+        blok_lahan_awal, komoditas_utama, status_anggota, persetujuan_data
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      RETURNING *`,
+      [
+        nama_lengkap,
+        no_hp || null,
+        wilayah,
+        Number(String(luas_lahan_ha).replace(",", ".")) || 1.0,
+        blok_lahan_awal || null,
+        komoditas_utama,
+        status_anggota || "Anggota",
+        Boolean(persetujuan_data),
+      ],
+    );
+
+    res.status(201).json({ status: "success", data: result.rows[0] });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ status: "error", message: "Gagal menyimpan data petani." });
+  }
+});
+
 // Listen only when this file is executed directly; serverless hosts import the app.
 if (require.main === module && process.env.NODE_ENV !== "production") {
   app.listen(PORT, () => {
