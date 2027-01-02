@@ -13,7 +13,10 @@ import { AccountPage, DirectoriesPage, InvoicesPage, MoreMenuPage, NewsPage, Pri
 import Toast from "./components/Toast.jsx";
 import { ConditionPage, ConfirmationConditionModal, LoadingStatePage, ValidationStatePage } from "./pages/ConditionPages.jsx";
 import {
+  createDraftTrackA,
   createDraftTrackB,
+  createFarmer,
+  createHarvestLot,
   createPricingRecommendation,
   decideDraft,
   fetchAppBootstrap,
@@ -23,12 +26,14 @@ import {
   refreshMarketData,
   registerUser,
   reviseDraft,
+  saveFarmerLandBlock,
   saveBuyerRequirements,
   saveCooperativeRules,
   saveManualMarketPrice,
+  updateFarmer,
 } from "./services/api.js";
 import { changeMockPassword } from "./services/mockAuth.js";
-import { createMockFarmer, mockFarmers, saveMockLandBlock } from "./mock/farmers.js";
+import { mockFarmers } from "./mock/farmers.js";
 
 const DEFAULT_DESTINATION = { tab: "dashboard", routeKey: "/", params: {}, hideBottomNav: false };
 const VALID_TABS = new Set(["dashboard", "summary", "farmers", "tracks", "approval", "admin-users", "audit", "prices", "more", "directories", "invoices", "reports", "account", "news"]);
@@ -275,6 +280,7 @@ export default function App() {
     fetchAppBootstrap().then((result) => {
       if (cancelled) return;
       setData(result.data);
+      setFarmerRecords(result.data.farmers || mockFarmers);
       setSource(result.source);
       setLoading(false);
       if (result.fallbackKind) {
@@ -456,22 +462,28 @@ export default function App() {
   );
 
   const handleSaveBuyerRequirements = useCallback(
-    (buyerId, requirements) => {
+    async (buyerId, requirements) => {
       try {
-        setData(saveBuyerRequirements(buyerId, requirements));
+        const result = await saveBuyerRequirements(buyerId, requirements, currentUser);
+        setSource(result.source);
+        setData(result.data);
         showToast("Kebutuhan pembeli berhasil disimpan.");
         handleNavigate("/pembeli");
       } catch (error) {
         showToast(error?.message || "Gagal menyimpan kebutuhan pembeli.", "danger");
       }
     },
-    [handleNavigate, showToast],
+    [currentUser, handleNavigate, showToast],
   );
 
   const handleSaveCooperativeRules = useCallback(
     (rules) => {
-      setData(saveCooperativeRules(rules));
-      showToast("Aturan master data berhasil disimpan.");
+      try {
+        setData(saveCooperativeRules(rules));
+        showToast("Aturan master data berhasil disimpan.");
+      } catch (error) {
+        showToast(error?.message || "Aturan belum dapat disimpan ke database.", "danger");
+      }
     },
     [showToast],
   );
@@ -480,8 +492,9 @@ export default function App() {
     async (payload) => {
       setIsBusy(true);
       try {
-        const farmer = createMockFarmer(payload, farmerRecords);
+        const farmer = await createFarmer(payload, currentUser);
         setFarmerRecords((previous) => [farmer, ...previous]);
+        setData(getSnapshot());
         showToast(`Petani baru ${farmer.name} berhasil didaftarkan.`);
         return farmer;
       } catch (error) {
@@ -491,16 +504,16 @@ export default function App() {
         setIsBusy(false);
       }
     },
-    [farmerRecords, showToast],
+    [currentUser, showToast],
   );
 
   const handleUpdateFarmer = useCallback(
     async (farmerId, updates) => {
       setIsBusy(true);
       try {
-        const farmerExists = farmerRecords.some((farmer) => farmer.id === farmerId);
-        if (!farmerExists) return false;
-        setFarmerRecords((previous) => previous.map((farmer) => (farmer.id === farmerId ? { ...farmer, ...updates } : farmer)));
+        const result = await updateFarmer(farmerId, updates, currentUser);
+        setFarmerRecords(result.data.farmers);
+        setData(result.data);
         showToast("Data petani berhasil diperbarui.");
         return true;
       } catch (error) {
@@ -510,17 +523,16 @@ export default function App() {
         setIsBusy(false);
       }
     },
-    [farmerRecords, showToast],
+    [currentUser, showToast],
   );
 
   const handleSaveLandBlock = useCallback(
     async (farmerId, block) => {
       setIsBusy(true);
       try {
-        const farmer = farmerRecords.find((item) => item.id === farmerId);
-        if (!farmer) return false;
-        const landBlocks = saveMockLandBlock(farmer, block);
-        setFarmerRecords((previous) => previous.map((item) => (item.id === farmerId ? { ...item, landBlocks } : item)));
+        const result = await saveFarmerLandBlock(farmerId, block, currentUser);
+        setFarmerRecords(result.data.farmers);
+        setData(result.data);
         showToast("Blok lahan berhasil disimpan.");
         return true;
       } catch (error) {
@@ -530,22 +542,48 @@ export default function App() {
         setIsBusy(false);
       }
     },
-    [farmerRecords, showToast],
+    [currentUser, showToast],
   );
 
   const handleRecommendPricing = useCallback(
-    async (payload) => {
+    async ({ harvestLot, ...payload }) => {
       setIsBusy(true);
+      let savedLot = null;
       try {
-        return await createPricingRecommendation(payload);
+        savedLot = await createHarvestLot(harvestLot, currentUser);
+        setData(getSnapshot());
+        const recommendation = await createPricingRecommendation(payload);
+        return { ...recommendation, harvestLot: savedLot };
       } catch (error) {
+        if (savedLot) {
+          setData(getSnapshot());
+          error.message = `Lot panen sudah tersimpan di database, tetapi estimasi gagal: ${error.message}`;
+        }
         handleApiError(error);
         throw error;
       } finally {
         setIsBusy(false);
       }
     },
-    [handleApiError],
+    [currentUser, handleApiError],
+  );
+
+  const handleCreateDraftA = useCallback(
+    async (payload) => {
+      setIsBusy(true);
+      try {
+        const result = await createDraftTrackA({ ...payload, actor: currentUser });
+        syncSnapshot(result);
+        showToast("Draf jual panen tersimpan ke database dan menunggu persetujuan.");
+        handleNavigate(`/draf/${encodeURIComponent(result.data.id)}`);
+      } catch (error) {
+        setData(getSnapshot());
+        throw error;
+      } finally {
+        setIsBusy(false);
+      }
+    },
+    [currentUser, handleNavigate, showToast, syncSnapshot],
   );
 
   const handleCreateDraftB = useCallback(
@@ -556,6 +594,9 @@ export default function App() {
         syncSnapshot(res);
         showToast("Draf sewa alat Jalur B dibuat! Menunggu persetujuan pengurus.");
         handleNavigate("/sewa/draf", { initialDraftId: res.data.id });
+      } catch (error) {
+        setData(getSnapshot());
+        throw error;
       } finally {
         setIsBusy(false);
       }
@@ -804,6 +845,7 @@ export default function App() {
             equipmentProviders={data.equipmentProviders}
             coopRules={data.coopRules}
             onCreateDraftB={handleCreateDraftB}
+            onCreateDraftA={handleCreateDraftA}
             onRecommend={handleRecommendPricing}
             onNavigate={handleNavigate}
             isSubmitting={isBusy}

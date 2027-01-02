@@ -1,6 +1,7 @@
 import { auditLogs, buyers, coopRules, cooperativeProfile, demoUsers, drafts, equipmentCatalog, equipmentProviders, exchangeRates, farmers, marketPrices, newsFallback, weatherForecast } from "../data/mockData.js";
 import { calculateTrackA, calculateTrackB } from "../utils/calculations.js";
 import { getNewsDateValue } from "../utils/news.js";
+import { mapDatabaseAuditLog, mapDatabaseBuyer, mapDatabaseDraft, mapDatabaseEquipment, mapDatabaseFarmer, mapDatabaseMarketPrice, mapDatabaseProvider, mapDatabaseRental } from "../utils/databaseMappers.js";
 
 const DEFAULT_TIMEOUT_MS = 5000;
 
@@ -30,6 +31,8 @@ function createInitialState() {
     buyers: clone(buyers),
     equipmentProviders: clone(equipmentProviders),
     equipmentCatalog: clone(equipmentCatalog),
+    harvestLots: [],
+    rentalSchedules: [],
     drafts: clone(drafts),
     auditLogs: clone(auditLogs),
   };
@@ -104,6 +107,46 @@ async function requestPricingApi(endpoint, options = {}) {
     throw new Error(payload?.message || `Respons tidak valid pada ${endpoint}`);
   }
   return payload.data;
+}
+
+async function postDatabase(endpoint, body) {
+  return requestPricingApi(endpoint, { method: "POST", body });
+}
+
+async function tryCreateDatabaseAudit({ actor, decision, reason, draftId = null, farmerId = null }) {
+  try {
+    const saved = await postDatabase("/api/audit-log", {
+      user_id: actor?.id || null,
+      keputusan: decision,
+      draf_id: draftId,
+      nilai_baru: { actor: actor?.name || "Pengurus Koperasi", farmer_id: farmerId },
+      alasan: reason,
+    });
+    state.auditLogs = [mapDatabaseAuditLog(saved), ...state.auditLogs];
+  } catch (error) {
+    // Audit failures should be surfaced in logs, but must not hide that the main row was saved.
+    console.error("[Database Audit] Gagal mencatat audit:", error?.message || error);
+  }
+}
+
+export async function createHarvestLot(payload, actor) {
+  const saved = await postDatabase("/api/lot-panen", {
+    petani_id: payload.farmerId,
+    blok_lahan_id: payload.blockId || null,
+    komoditas: payload.commodity,
+    mutu_grade: String(payload.grade || "A").replace(/^Grade\s*/i, ""),
+    catatan_sortir: payload.sortingNotes || null,
+    berat_bersih_kg: Number(payload.netWeightKg),
+    tanggal_panen: payload.harvestDate,
+    sisa_umur_simpan_hari: Number(payload.shelfLifeDays),
+    biaya_produksi_total: Number(payload.productionCostIdr || 0),
+    biaya_pasca_panen_per_kg: Number(payload.postHarvestCostPerKg || 0),
+    perkiraan_susut_persen: Number(payload.shrinkagePct || 0),
+    fee_koperasi_persen: Number(payload.coopFeePct || 0),
+  });
+  state.harvestLots = [saved, ...state.harvestLots.filter((item) => String(item.id) !== String(saved.id))];
+  await tryCreateDatabaseAudit({ actor, decision: "tambah lot panen", farmerId: payload.farmerId, reason: `Lot ${payload.commodity} dicatat ke database.` });
+  return saved;
 }
 
 export async function fetchHistory() {
@@ -215,6 +258,8 @@ export function getSnapshot() {
     buyers: state.buyers,
     equipmentProviders: state.equipmentProviders,
     equipmentCatalog: state.equipmentCatalog,
+    harvestLots: state.harvestLots,
+    rentalSchedules: state.rentalSchedules,
     drafts: state.drafts,
     auditLogs: state.auditLogs,
   });
@@ -250,17 +295,115 @@ export async function loginUser({ email, password }) {
 /** Muat seluruh data awal dashboard & sinkronkan kurs live bila tersedia. */
 export async function fetchAppBootstrap() {
   const snapshot = getSnapshot();
+  const tableRequests = [
+    ["farmers", "/api/petani"],
+    ["lots", "/api/lot-panen"],
+    ["prices", "/api/harga-pasar"],
+    ["buyers", "/api/pembeli"],
+    ["requirements", "/api/kebutuhan-pembeli"],
+    ["providers", "/api/penyedia-alat"],
+    ["equipment", "/api/alat-pertanian"],
+    ["rentals", "/api/jadwal-sewa-alat"],
+    ["drafts", "/api/draf-keputusan"],
+    ["auditLogs", "/api/audit-log"],
+  ];
+  const tableResults = await Promise.allSettled(
+    tableRequests.map(async ([key, endpoint]) => {
+      const payload = await requestJson(endpoint);
+      if (payload?.status !== "success" || !Array.isArray(payload.data)) {
+        throw new Error(payload?.message || `Respons ${endpoint} tidak valid`);
+      }
+      return [key, payload.data];
+    }),
+  );
+  const databaseRows = {};
+  tableResults.forEach((result, index) => {
+    if (result.status === "fulfilled") {
+      const [key, rows] = result.value;
+      databaseRows[key] = rows;
+    } else {
+      console.warn(`[API Database] ${tableRequests[index][1]}:`, result.reason?.message || result.reason);
+    }
+  });
+
+  const hasDatabaseData = Object.keys(databaseRows).length > 0;
+  const databaseFarmers = databaseRows.farmers?.map((row) => mapDatabaseFarmer(row, { lots: databaseRows.lots, rentals: databaseRows.rentals }));
+  if (databaseFarmers) snapshot.farmers = databaseFarmers;
+  if (databaseRows.lots) snapshot.harvestLots = databaseRows.lots;
+  if (databaseRows.prices) snapshot.marketPrices = databaseRows.prices.map(mapDatabaseMarketPrice);
+  if (databaseRows.buyers) {
+    const requirementRows = databaseRows.requirements || [];
+    snapshot.buyers = databaseRows.buyers.map((row) => {
+      const requirements = row.kebutuhan?.length ? row.kebutuhan : requirementRows.filter((item) => String(item.pembeli_id) === String(row.id));
+      return mapDatabaseBuyer({ ...row, kebutuhan: requirements });
+    });
+  }
+  if (databaseRows.providers) snapshot.equipmentProviders = databaseRows.providers.map(mapDatabaseProvider);
+  if (databaseRows.rentals) snapshot.rentalSchedules = databaseRows.rentals.map(mapDatabaseRental);
+  if (databaseRows.equipment) snapshot.equipmentCatalog = databaseRows.equipment.map((row) => mapDatabaseEquipment(row, snapshot.equipmentProviders, databaseRows.rentals || []));
+  if (databaseRows.drafts) {
+    snapshot.drafts = databaseRows.drafts.map((row) => {
+      const draft = mapDatabaseDraft(row);
+      const farmer = snapshot.farmers.find((item) => String(item.id) === String(draft.farmerId));
+      const buyer = snapshot.buyers.find((item) => String(item.id) === String(draft.rawInputs?.pembeli_id || draft.rawInputs?.buyerId));
+      const equipment = snapshot.equipmentCatalog.find((item) => String(item.id) === String(draft.rawInputs?.alat_id || draft.rawInputs?.equipmentId));
+      return {
+        ...draft,
+        farmerName: draft.farmerName || farmer?.name || "Data petani",
+        farmerId: draft.farmerId || farmer?.id || "-",
+        landBlockLabel: draft.rawInputs?.kode_blok || farmer?.landBlocks?.[0]?.label || "-",
+        status: draft.decision === "APPROVED" ? "approved" : draft.decision === "REJECTED" ? "rejected" : "pending_approval",
+        inputs: {
+          ...draft.rawInputs,
+          commodity: draft.commodity,
+          netWeightKg: draft.quantityKg,
+          referencePricePerKg: draft.targetBuyerPricePerKg,
+          shelfLifeDays: draft.shelfLifeDays,
+          durationDays: Number(draft.rawInputs?.durasi || draft.rawInputs?.durationDays || 1),
+          startDate: draft.rawInputs?.tanggal_sewa || draft.rawInputs?.startDate,
+          equipmentId: equipment?.id || draft.rawInputs?.alat_id || draft.rawInputs?.equipmentId,
+          equipmentType: equipment?.type || draft.commodity,
+          areaHa: Number(draft.rawInputs?.luas_ha || draft.rawInputs?.areaHa || 1),
+        },
+        calculation: {
+          ...draft.rawCalculation,
+          targetPricePerKg: draft.targetBuyerPricePerKg,
+          breakEvenPricePerKg: draft.safePricePerKg,
+          sellableWeightKg: draft.quantityKg,
+          totalCostIdr: Number(draft.rawCalculation?.totalCostIdr || draft.rawCalculation?.total_biaya || 0),
+          rentalBaseIdr: Number(draft.rawCalculation?.rentalBaseIdr || 0),
+          operatorFeeIdr: Number(draft.rawCalculation?.operatorFeeIdr || 0),
+          fuelCostIdr: Number(draft.rawCalculation?.fuelCostIdr || 0),
+          deliveryFeeIdr: Number(draft.rawCalculation?.deliveryFeeIdr || 0),
+          downPaymentPct: Number(draft.rawCalculation?.downPaymentPct || 0),
+          downPaymentIdr: Number(draft.rawCalculation?.downPaymentIdr || 0),
+          netIncomeIdr: Number(draft.rawCalculation?.netIncomeIdr || 0),
+          grossRevenueIdr: Number(draft.rawCalculation?.grossRevenueIdr || 0),
+          totalCostsIdr: Number(draft.rawCalculation?.totalCostsIdr || 0),
+          farmerProfitIdr: Number(draft.rawCalculation?.farmerProfitIdr || 0),
+        },
+        matchedEntity: { name: buyer?.name || equipment?.providerName || draft.buyerName || "Belum ditentukan" },
+        summaryForFarmer: draft.reasoning,
+        messageDraft: draft.reasoning,
+        warnings: draft.warnings,
+        lockedPlan: draft.decision === "APPROVED" ? { planCode: draft.nomorDraf } : null,
+      };
+    });
+  }
+  if (databaseRows.auditLogs) snapshot.auditLogs = databaseRows.auditLogs.map(mapDatabaseAuditLog);
+
+  Object.assign(state, snapshot);
 
   try {
     const liveExchange = await fetchExchangeRate();
     snapshot.exchangeRates = mapExchangeRates(liveExchange);
-    return { data: snapshot, source: "api", fallbackReason: null };
+    return { data: snapshot, source: hasDatabaseData ? "database" : "api", fallbackReason: null, databaseRows };
   } catch (error) {
     console.warn("[API Kurs] Menggunakan kurs demo:", error?.message || error);
     const message = String(error?.message || "Kurs live tidak tersedia");
     const status = Number(error?.status || message.match(/http\s+(\d{3})/i)?.[1] || 0);
     const fallbackKind = status === 401 ? "expired" : status >= 500 ? "server" : !navigator.onLine || error instanceof TypeError || error?.name === "AbortError" ? "offline" : null;
-    return { data: snapshot, source: "mock", fallbackReason: message, fallbackKind };
+    return { data: snapshot, source: hasDatabaseData ? "database" : "mock", fallbackReason: message, fallbackKind, databaseRows };
   }
 }
 
@@ -295,137 +438,94 @@ export async function refreshMarketData(actor = "Penjadwal Otomatis") {
 }
 
 /** UC7: Input harga pasar lokal manual (ketika data sumber basi/kosong) */
-export async function saveManualMarketPrice({ priceId, pricePerKg, sourceNote, actor, details = {} }) {
-  return withFallback(
-    "/market/manual-price",
-    () => {
-      let target = state.marketPrices.find((p) => p.id === priceId);
-      if (!target && details.commodity) {
-        target = {
-          id: priceId || `PRC-MANUAL-${Date.now()}`,
-          commodity: details.commodity,
-          shortName: details.commodity,
-          grade: details.grade || "Grade A",
-          region: details.region || "Wilayah A",
-          tier: details.tier || "Produsen",
-          pricePerKg: 0,
-          prevPricePerKg: 0,
-          changePct: 0,
-          source: sourceNote || "Pasar lokal",
-          updatedAt: new Date().toISOString(),
-          isStale: false,
-          unit: "kg",
-        };
-        state.marketPrices.unshift(target);
-      }
-      if (!target) throw new Error("Data harga tidak ditemukan");
-      const numericPrice = Math.max(0, Number(pricePerKg) || 0);
-      const prev = target.pricePerKg;
-      Object.assign(target, {
-        commodity: details.commodity || target.commodity,
-        shortName: details.commodity || target.shortName,
-        grade: details.grade || target.grade,
-        region: details.region || target.region,
-        tier: details.tier || target.tier,
-      });
-      target.prevPricePerKg = prev;
-      target.pricePerKg = numericPrice;
-      target.changePct = prev > 0 ? Number((((numericPrice - prev) / prev) * 100).toFixed(2)) : 0;
-      target.source = `Manual Pengurus (${sourceNote || "Survei Lokal"})`;
-      target.updatedAt = details.date ? `${details.date}T12:00:00+07:00` : new Date().toISOString();
-      target.isStale = false;
-
-      appendAuditLog({
-        actor: actor?.name || "Pengurus Koperasi",
-        role: actor?.role || "pengurus",
-        action: "input_harga_manual",
-        decision: "updated",
-        draftId: null,
-        version: 1,
-        farmerId: null,
-        farmerName: "-",
-        reason: `Harga ${target.shortName} diperbarui manual ke Rp${numericPrice.toLocaleString("id-ID")}/kg.`,
-      });
-
-      return getSnapshot();
-    },
-    { method: "POST", body: { priceId, pricePerKg, sourceNote, details } },
-  );
+export async function saveManualMarketPrice({ pricePerKg, sourceNote, actor, details = {} }) {
+  const numericPrice = Number(pricePerKg);
+  if (!Number.isFinite(numericPrice) || numericPrice <= 0) throw new Error("Harga harus lebih besar dari 0.");
+  const result = await postDatabase("/api/harga-pasar", {
+    komoditas: details.commodity,
+    mutu_grade: String(details.grade || "").replace(/^Grade\s*/i, "") || null,
+    satuan: "Rp/kg",
+    tingkat_harga: details.tier || "Produsen",
+    wilayah: details.region || "Wilayah belum diisi",
+    harga: numericPrice,
+    tanggal_data: details.date || new Date().toISOString().slice(0, 10),
+    sumber_data: sourceNote || "Input manual pengurus",
+  });
+  const savedPrice = mapDatabaseMarketPrice(result);
+  const previous = state.marketPrices.find((price) => price.commodity === savedPrice.commodity && price.grade === savedPrice.grade && price.region === savedPrice.region);
+  if (previous) {
+    savedPrice.prevPricePerKg = previous.pricePerKg;
+    savedPrice.changePct = previous.pricePerKg > 0 ? Number((((savedPrice.pricePerKg - previous.pricePerKg) / previous.pricePerKg) * 100).toFixed(2)) : 0;
+  }
+  state.marketPrices = [savedPrice, ...state.marketPrices.filter((price) => String(price.id) !== String(savedPrice.id))];
+  await tryCreateDatabaseAudit({ actor, decision: "input_harga_manual", reason: `Harga ${savedPrice.commodity} dicatat ke database.` });
+  return { data: getSnapshot(), source: "database", saved: result };
 }
 
-export function saveBuyerRequirements(buyerId, requirements) {
+export async function saveBuyerRequirements(buyerId, requirements, actor) {
   const buyer = state.buyers.find((item) => String(item.id) === String(buyerId));
   if (!buyer) throw new Error("Pembeli tidak ditemukan");
-  Object.assign(buyer, {
-    commodity: requirements.commodity,
-    acceptedGrades: requirements.grade ? [requirements.grade === "Premium" ? "Premium" : `Grade ${requirements.grade.replace(/^Grade /, "")}`] : buyer.acceptedGrades,
-    minVolumeKg: Number(requirements.volumeKg) || buyer.minVolumeKg,
-    maxPricePerKg: Number(requirements.maxPricePerKg) || buyer.maxPricePerKg,
-    paymentTermDays: Number(requirements.paymentTermDays) || buyer.paymentTermDays,
-    validUntil: requirements.validUntil || buyer.validUntil,
+  const result = await postDatabase("/api/kebutuhan-pembeli", {
+    pembeli_id: buyerId,
+    komoditas: requirements.commodity,
+    mutu_grade: requirements.grade || null,
+    volume_kg: Number(requirements.volumeKg),
+    harga_beli_max: Number(requirements.maxPricePerKg),
+    lokasi_terima: requirements.deliveryLocation || buyer.region,
+    jadwal_terima: requirements.pickupSchedule || buyer.pickupSchedule || null,
+    tempo_cara_bayar: requirements.paymentMethod || `${Number(requirements.paymentTermDays) || 0} hari`,
+    masa_berlaku: requirements.validUntil,
+    periode: requirements.period || null,
   });
-  return getSnapshot();
+  const savedRequirement = result;
+  const currentRequirements = buyer.requirements || [];
+  const updatedBuyer = mapDatabaseBuyer({
+    ...buyer,
+    nama_usaha: buyer.name,
+    alamat: buyer.region,
+    kontak_person: buyer.phone,
+    kebutuhan: [savedRequirement, ...currentRequirements],
+  });
+  state.buyers = state.buyers.map((item) => (String(item.id) === String(buyerId) ? updatedBuyer : item));
+  await tryCreateDatabaseAudit({ actor, decision: "tambah kebutuhan pembeli", reason: `Kebutuhan ${buyer.name} dicatat ke database.` });
+  return { data: getSnapshot(), source: "database", saved: result };
 }
 
 export function saveCooperativeRules(rules) {
+  if (getApiBaseUrl()) throw new Error("Backend belum menyediakan endpoint simpan aturan koperasi. Perubahan tidak disimpan ke database.");
   state.coopRules = { ...state.coopRules, ...rules };
   return getSnapshot();
 }
 
 /** UC4: Daftar petani baru + blok lahan awal */
 export async function createFarmer(payload, actor) {
-  return withFallback(
-    "/farmers",
-    () => {
-      const seq = String(state.farmers.length + 1).padStart(3, "0");
-      const id = `PTN-${seq}`;
-      const nowDate = new Date().toISOString().slice(0, 10);
-      const newFarmer = {
-        id,
-        memberNo: `AGT-${110 + state.farmers.length}`,
-        name: payload.name.trim(),
-        phone: payload.phone.trim(),
-        region: payload.region.trim(),
-        membershipStatus: payload.membershipStatus || "aktif",
-        joinedAt: nowDate,
-        dataConsent: Boolean(payload.dataConsent),
-        consentDate: payload.dataConsent ? nowDate : null,
-        landBlocks: [
-          {
-            id: `LHN-${seq}A`,
-            label: payload.blockLabel.trim() || "Blok Utama",
-            areaHa: Number(payload.areaHa) || 1,
-            location: payload.blockLocation?.trim() || payload.region.trim(),
-            commodity: payload.commodity || "Padi Gabah Kering Giling",
-            soilType: payload.soilType || "Latosol",
-            status: "tanam",
-          },
-        ],
-        history: [],
-      };
-      state.farmers = [newFarmer, ...state.farmers];
-      state.cooperativeProfile.activeMembers += 1;
-
-      appendAuditLog({
-        actor: actor?.name || "Pengurus Koperasi",
-        role: actor?.role || "pengurus",
-        action: "tambah_petani",
-        decision: "created",
-        draftId: null,
-        version: 1,
-        farmerId: newFarmer.id,
-        farmerName: newFarmer.name,
-        reason: `Mendaftarkan petani baru (${newFarmer.region}) dengan blok lahan ${newFarmer.landBlocks[0].label}.`,
-      });
-
-      return newFarmer;
-    },
-    { method: "POST", body: payload },
-  );
+  const [desa, kecamatan, kabupaten] = String(payload.region || "")
+    .split(",")
+    .map((part) => part.trim());
+  const result = await postDatabase("/api/petani", {
+    nama_lengkap: String(payload.name || "").trim(),
+    no_hp: String(payload.phone || "").trim(),
+    desa: desa || null,
+    kecamatan: kecamatan || null,
+    kabupaten: kabupaten || null,
+    status_anggota: payload.membershipStatus === "aktif" ? "member" : "non-member",
+    persetujuan_data: Boolean(payload.dataConsent),
+    kode_blok: String(payload.blockLabel || "").trim(),
+    lokasi_blok: String(payload.blockLocation || payload.region || "").trim(),
+    luas_ha: Number(payload.areaHa) || 0,
+    komoditas: payload.commodity,
+    tanggal_tanam: payload.plantingDate || null,
+    perkiraan_panen: payload.expectedHarvest || null,
+  });
+  const farmer = mapDatabaseFarmer(result);
+  state.farmers = [farmer, ...state.farmers.filter((item) => String(item.id) !== String(farmer.id))];
+  await tryCreateDatabaseAudit({ actor, decision: "tambah petani", reason: `Petani ${farmer.name} dicatat ke database.` });
+  return farmer;
 }
 
 /** Ubah identitas dan status keanggotaan petani pada penyimpanan demo lokal. */
 export async function updateFarmer(farmerId, updates, actor) {
+  if (getApiBaseUrl()) throw new Error("Backend belum menyediakan endpoint PUT/PATCH /api/petani/:id. Perubahan tidak disimpan.");
   return withFallback(
     "/farmers",
     () => {
@@ -455,52 +555,109 @@ export async function updateFarmer(farmerId, updates, actor) {
 
 /** Simpan perubahan atau blok baru pada data petani demo lokal. */
 export async function saveFarmerLandBlock(farmerId, block, actor) {
-  return withFallback(
-    "/farmers",
-    () => {
-      const farmer = state.farmers.find((item) => item.id === farmerId);
-      if (!farmer) throw new Error("Data petani tidak ditemukan.");
-      const existing = farmer.landBlocks.find((item) => item.id === block.id);
-      const savedBlock = {
-        ...existing,
-        ...block,
-        id: existing?.id || `LHN-${farmer.id}-${farmer.landBlocks.length + 1}`,
-        areaHa: Number(block.areaHa),
-        label: String(block.label || "").trim(),
-        location: String(block.location || "").trim(),
-      };
-      if (existing) {
-        farmer.landBlocks = farmer.landBlocks.map((item) => (item.id === existing.id ? savedBlock : item));
-      } else {
-        farmer.landBlocks = [...farmer.landBlocks, savedBlock];
-      }
-      appendAuditLog({
-        actor: actor?.name || "Pengurus Koperasi",
-        role: actor?.role || "pengurus",
-        action: existing ? "ubah_blok_lahan" : "tambah_blok_lahan",
-        decision: "updated",
-        farmerId: farmer.id,
-        farmerName: farmer.name,
-        reason: `${existing ? "Memperbarui" : "Menambahkan"} blok ${savedBlock.label} (${savedBlock.areaHa} ha) untuk ${farmer.name}.`,
-      });
-      return { ...getSnapshot(), savedBlock };
-    },
-    { method: "PATCH", body: block },
-  );
+  const farmer = state.farmers.find((item) => String(item.id) === String(farmerId));
+  if (!farmer) throw new Error("Data petani tidak ditemukan.");
+  if (block.id) throw new Error("Backend belum menyediakan endpoint untuk mengubah blok lahan. Data lama tidak diubah.");
+  const result = await postDatabase("/api/blok-lahan", {
+    petani_id: farmerId,
+    kode_blok: String(block.label || "").trim(),
+    lokasi: String(block.location || "").trim(),
+    luas_ha: Number(block.areaHa),
+    komoditas: block.commodity,
+    tanggal_tanam: block.plantedAt || null,
+    perkiraan_panen: block.expectedHarvestAt || null,
+  });
+  const savedBlock = mapDatabaseFarmer({ ...farmer, blok_lahan: [result] }).landBlocks[0];
+  state.farmers = state.farmers.map((item) => (String(item.id) === String(farmerId) ? { ...item, landBlocks: [...item.landBlocks, savedBlock] } : item));
+  await tryCreateDatabaseAudit({ actor, decision: "tambah blok lahan", reason: `Blok ${savedBlock.label} ditambahkan ke database.` });
+  return { data: getSnapshot(), source: "database", savedBlock };
 }
 
 /** UC5: Susun draf rekomendasi Jalur A (Jual Panen) */
-export async function createDraftTrackA({ farmerId, landBlockLabel, inputs, actor }) {
-  let aiRecommendation = null;
-  try {
-    aiRecommendation = await recommendPricing({
-      commodity: inputs.commodity,
-      quantityKg: inputs.netWeightKg,
-      operationalCost: Number(inputs.productionCostIdr || 0) + Number(inputs.transportCostIdr || 0) + Number(inputs.sortingCostIdr || 0) + Number(inputs.packagingCostIdr || 0),
-      shelfLifeDays: inputs.shelfLifeDays,
+export async function createDraftTrackA({ farmerId, landBlockLabel, inputs, actor, recommendation: suppliedRecommendation = null }) {
+  let aiRecommendation = suppliedRecommendation;
+  if (!aiRecommendation) {
+    try {
+      aiRecommendation = await recommendPricing({
+        commodity: inputs.commodity,
+        quantityKg: inputs.netWeightKg,
+        operationalCost: Number(inputs.productionCostIdr || 0) + Number(inputs.transportCostIdr || 0) + Number(inputs.sortingCostIdr || 0) + Number(inputs.packagingCostIdr || 0),
+        shelfLifeDays: inputs.shelfLifeDays,
+      });
+    } catch (error) {
+      console.warn("[API Gemini] Menggunakan rekomendasi lokal:", error?.message || error);
+    }
+  }
+
+  if (getApiBaseUrl()) {
+    const farmer = state.farmers.find((item) => String(item.id) === String(farmerId));
+    if (!farmer) throw new Error("Pilih data petani yang tersimpan di database sebelum membuat draf.");
+    const marketPrice = state.marketPrices.find((item) => item.commodity === inputs.commodity && item.grade === inputs.grade) || state.marketPrices.find((item) => item.commodity === inputs.commodity);
+    const buyer = state.buyers.find((item) => String(item.id) === String(inputs.buyerId)) || null;
+    const computed = calculateTrackA({ inputs, farmer, buyer, marketPrice, coopFeePctDefault: state.coopRules.coopFeePct });
+    const targetPrice = Number(aiRecommendation?.targetBuyerPricePerKg || computed.calculation.targetPricePerKg);
+    const safePrice = Number(aiRecommendation?.safePricePerKg || computed.calculation.breakEvenPricePerKg);
+    computed.calculation.targetPricePerKg = targetPrice;
+    computed.calculation.breakEvenPricePerKg = safePrice;
+    const title = `Penawaran ${Number(inputs.netWeightKg).toLocaleString("id-ID")} kg ${inputs.commodity}${buyer ? ` ke ${buyer.name}` : ""}`;
+    const reasoning = aiRecommendation?.reasoning || `Rekomendasi harga dan margin untuk ${inputs.commodity}.`;
+    const saved = await postDatabase("/api/draf-keputusan", {
+      jenis: "JUAL_PANEN",
+      status: "MENUNGGU",
+      angka_masukan: {
+        ...inputs,
+        petani_id: farmer.id,
+        nama_petani: farmer.name,
+        pembeli_id: buyer?.id || null,
+        nama_pembeli: buyer?.name || null,
+        kode_blok: landBlockLabel,
+        komoditas: inputs.commodity,
+        berat_bersih_kg: Number(inputs.netWeightKg),
+        mutu_grade: inputs.grade,
+      },
+      hasil_hitung: { ...computed.calculation, safePricePerKg: safePrice, targetBuyerPricePerKg: targetPrice, usdToIdr: aiRecommendation?.usdToIdr || null },
+      alasan_ai: reasoning,
+      peringatan_ai: computed.warnings,
+      dibuat_oleh: actor?.name || "AgroSell AI Agent",
     });
-  } catch (error) {
-    console.warn("[API Gemini] Menggunakan rekomendasi lokal:", error?.message || error);
+    const now = saved.created_at || new Date().toISOString();
+    const draft = {
+      id: String(saved.id),
+      track: "A",
+      trackLabel: "Jalur A · Jual Panen",
+      version: Number(saved.versi) || 1,
+      status: "pending_approval",
+      title,
+      farmerId: farmer.id,
+      farmerName: farmer.name,
+      farmerPhone: farmer.phone,
+      landBlockLabel: landBlockLabel || farmer.landBlocks[0]?.label || "-",
+      agentName: "AgroSell AI Agent",
+      confidence: computed.confidence,
+      priority: Number(inputs.shelfLifeDays) <= 7 ? "high" : "medium",
+      priceSource: marketPrice?.source || "Rekomendasi harga",
+      priceUpdatedAt: marketPrice?.updatedAt || now,
+      isPriceStale: Boolean(marketPrice?.isStale),
+      warnings: computed.warnings,
+      reasoning,
+      safePricePerKg: safePrice,
+      targetBuyerPricePerKg: targetPrice,
+      usdToIdr: aiRecommendation?.usdToIdr || null,
+      inputs: clone(inputs),
+      calculation: computed.calculation,
+      matchedEntity: computed.matchedEntity,
+      summaryForFarmer: computed.summaryForFarmer,
+      messageDraft: computed.messageDraft,
+      lockedPlan: null,
+      decisionNote: null,
+      decidedBy: null,
+      decidedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    state.drafts = [draft, ...state.drafts.filter((item) => String(item.id) !== draft.id)];
+    await tryCreateDatabaseAudit({ actor, decision: "buat draf jual", draftId: saved.id, farmerId: farmer.id, reason: `Draf ${title} dibuat.` });
+    return { data: draft, source: "database", saved };
   }
 
   return withFallback(
@@ -591,6 +748,90 @@ export async function createDraftTrackA({ farmerId, landBlockLabel, inputs, acto
 
 /** UC6: Susun draf rekomendasi Jalur B (Sewa Alat) */
 export async function createDraftTrackB({ farmerId, landBlockLabel, inputs, actor }) {
+  if (getApiBaseUrl()) {
+    const farmer = state.farmers.find((item) => String(item.id) === String(farmerId));
+    if (!farmer) throw new Error("Pilih data petani yang tersimpan di database sebelum membuat draf sewa.");
+    const equipment = state.equipmentCatalog.find((item) => String(item.id) === String(inputs.equipmentId));
+    if (!equipment) throw new Error("Pilih alat yang tersimpan di database sebelum membuat jadwal sewa.");
+    const provider = state.equipmentProviders.find((item) => String(item.id) === String(equipment.providerId));
+    const computed = calculateTrackB({ inputs, farmer, equipment, provider, weatherDays: state.weatherForecast.days });
+    const rental = await postDatabase("/api/jadwal-sewa-alat", {
+      alat_id: equipment.id,
+      petani_id: farmer.id,
+      blok_lahan_id: farmer.landBlocks[0]?.id || null,
+      tanggal_sewa: inputs.startDate,
+      durasi: Number(inputs.durationDays) || 1,
+      luas_ha: Number(inputs.areaHa) || 1,
+      total_biaya: computed.calculation.totalCostIdr,
+      status: "DRAF",
+    });
+    state.rentalSchedules = [mapDatabaseRental(rental), ...state.rentalSchedules];
+    const title = `Sewa ${equipment.name} (${inputs.durationDays} Hari)`;
+    const reasoning = `Total biaya sewa Rp${computed.calculation.totalCostIdr.toLocaleString("id-ID")} mencakup komponen alat dan layanan yang dipilih.`;
+    let savedDraft;
+    try {
+      savedDraft = await postDatabase("/api/draf-keputusan", {
+        jenis: "SEWA_ALAT",
+        status: "MENUNGGU",
+        angka_masukan: {
+          ...inputs,
+          petani_id: farmer.id,
+          nama_petani: farmer.name,
+          alat_id: equipment.id,
+          jenis_alat: equipment.type,
+          jadwal_sewa_id: rental.id,
+          kode_blok: landBlockLabel,
+          tanggal_sewa: inputs.startDate,
+          durasi: Number(inputs.durationDays) || 1,
+          luas_ha: Number(inputs.areaHa) || 1,
+        },
+        hasil_hitung: computed.calculation,
+        alasan_ai: reasoning,
+        peringatan_ai: computed.warnings,
+        dibuat_oleh: actor?.name || "AgroRent AI Agent",
+      });
+    } catch (error) {
+      error.message = `Jadwal sewa sudah tersimpan, tetapi draf keputusan gagal disimpan: ${error.message}`;
+      throw error;
+    }
+    const now = savedDraft.created_at || new Date().toISOString();
+    const draft = {
+      id: String(savedDraft.id),
+      track: "B",
+      trackLabel: "Jalur B · Sewa Alat",
+      version: Number(savedDraft.versi) || 1,
+      status: "pending_approval",
+      title,
+      farmerId: farmer.id,
+      farmerName: farmer.name,
+      farmerPhone: farmer.phone,
+      landBlockLabel: landBlockLabel || farmer.landBlocks[0]?.label || "-",
+      agentName: "AgroRent AI Agent",
+      confidence: computed.confidence,
+      priority: computed.calculation.availabilityStatus === "bentrok" ? "high" : "medium",
+      priceSource: `Tarif ${provider?.name || equipment.providerName}`,
+      priceUpdatedAt: now,
+      isPriceStale: false,
+      warnings: computed.warnings,
+      reasoning,
+      inputs: clone({ ...inputs, equipmentType: equipment.type }),
+      calculation: computed.calculation,
+      matchedEntity: computed.matchedEntity,
+      summaryForFarmer: computed.summaryForFarmer,
+      messageDraft: computed.messageDraft,
+      lockedPlan: null,
+      decisionNote: null,
+      decidedBy: null,
+      decidedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    state.drafts = [draft, ...state.drafts.filter((item) => String(item.id) !== draft.id)];
+    state.equipmentCatalog = state.equipmentCatalog.map((item) => (String(item.id) === String(equipment.id) ? { ...item, bookedDates: [...(item.bookedDates || []), inputs.startDate] } : item));
+    await tryCreateDatabaseAudit({ actor, decision: "buat draf sewa", draftId: savedDraft.id, farmerId: farmer.id, reason: `Jadwal ${title} dan draf keputusan dibuat.` });
+    return { data: draft, source: "database", saved: { rental, draft: savedDraft } };
+  }
+
   return withFallback(
     "/drafts/rent",
     () => {
@@ -662,6 +903,7 @@ export async function createDraftTrackB({ farmerId, landBlockLabel, inputs, acto
 
 /** UC8: Ubah draf (hitung ulang & simpan versi baru) */
 export async function reviseDraft({ draftId, updatedInputs, note, actor }) {
+  if (getApiBaseUrl()) throw new Error("Backend belum menyediakan endpoint revisi draf_keputusan. Perubahan tidak disimpan.");
   return withFallback(
     `/drafts/${encodeURIComponent(draftId)}/revise`,
     () => {
@@ -726,6 +968,7 @@ export async function reviseDraft({ draftId, updatedInputs, note, actor }) {
 
 /** UC8: Setujui (kunci rencana) atau Tolak draf + catat audit log */
 export async function decideDraft({ draftId, status, note, actor }) {
+  if (getApiBaseUrl()) throw new Error("Backend belum menyediakan endpoint keputusan untuk draf_keputusan. Keputusan tidak disimpan.");
   return withFallback(
     `/drafts/${encodeURIComponent(draftId)}/decision`,
     () => {
@@ -809,6 +1052,7 @@ export async function decideDraft({ draftId, status, note, actor }) {
 
 /** UC9: Tandai ringkasan / draf pesan telah dikirim ke pembeli/penyedia/petani */
 export async function markMessageSent({ draftId, recipient, actor }) {
+  if (getApiBaseUrl()) throw new Error("Backend belum menyediakan endpoint untuk menyimpan status pesan terkirim. Perubahan tidak disimpan.");
   return withFallback(
     `/drafts/${encodeURIComponent(draftId)}/send-message`,
     () => {

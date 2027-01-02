@@ -24,6 +24,7 @@ export default function TracksPage({
   equipmentProviders,
   coopRules,
   onRecommend,
+  onCreateDraftA,
   onNavigate,
   onCreateDraftB,
   isSubmitting = false,
@@ -167,11 +168,39 @@ export default function TracksPage({
         quantityKg: Number(formA.netWeightKg),
         operationalCost: previewA.calculation.totalCostsIdr,
         shelfLifeDays: Number(formA.shelfLifeDays),
+        harvestLot: {
+          farmerId: selectedFarmer.id,
+          blockId: selectedFarmer.landBlocks[0]?.id,
+          commodity: formA.commodity,
+          grade: formA.grade,
+          netWeightKg: Number(formA.netWeightKg),
+          harvestDate: formA.harvestDate,
+          shelfLifeDays: Number(formA.shelfLifeDays),
+          productionCostIdr: Number(formA.productionCostIdr) || 0,
+          postHarvestCostPerKg: (Number(formA.transportCostIdr) + Number(formA.sortingCostIdr) + Number(formA.packagingCostIdr)) / Math.max(1, Number(formA.netWeightKg)),
+          shrinkagePct: Number(formA.shrinkagePct) || 0,
+          coopFeePct: Number(formA.coopFeePct) || 0,
+        },
       });
       setRecommendation(result);
       onNavigate("/jual/estimasi");
     } catch (error) {
       setRecommendationError(error?.message || "Estimasi harga gagal dimuat. Periksa koneksi dan coba lagi.");
+    }
+  };
+
+  const handleCreateSaleDraft = async () => {
+    if (!recommendation || !selectedFarmer) return;
+    setRecommendationError("");
+    try {
+      await onCreateDraftA({
+        farmerId: selectedFarmer.id,
+        landBlockLabel: selectedFarmer.landBlocks[0]?.label || "-",
+        inputs: trackAInputs,
+        recommendation,
+      });
+    } catch (error) {
+      setRecommendationError(error?.message || "Draf jual panen gagal disimpan ke database.");
     }
   };
 
@@ -239,19 +268,14 @@ export default function TracksPage({
             </button>
             <button
               type="button"
-              disabled={!recommendation}
+              disabled={!recommendation || isSubmitting}
               onClick={() => onNavigate("/jual/estimasi")}
               aria-current={saleStep === "estimate" ? "step" : undefined}
               className={`flex-1 rounded-full px-3 py-2 text-[10px] font-semibold disabled:opacity-50 ${saleStep === "estimate" ? "bg-[#374521] text-white" : "bg-[#E8E7C4] text-[#374521]"}`}
             >
               2 · Estimasi
             </button>
-            <button
-              type="button"
-              disabled={!recommendation}
-              onClick={() => recommendation && onNavigate(`/draf/${encodeURIComponent(recommendation.id)}`)}
-              className="flex-1 rounded-full bg-[#E8E7C4] px-3 py-2 text-[10px] font-semibold text-[#374521] disabled:opacity-50"
-            >
+            <button type="button" disabled={!recommendation} onClick={handleCreateSaleDraft} className="flex-1 rounded-full bg-[#E8E7C4] px-3 py-2 text-[10px] font-semibold text-[#374521] disabled:opacity-50">
               3 · Draf
             </button>
           </div>
@@ -569,7 +593,12 @@ export default function TracksPage({
                     ))}
                   </div>
                   <p className="text-center text-[10px] leading-relaxed text-[#6B6E5C]">Rekomendasi belum menjadi keputusan. Pengurus akan meninjau dan menyetujui draf secara manual.</p>
-                  <button type="button" onClick={() => onNavigate(`/draf/${encodeURIComponent(recommendation.id)}`)} className="w-full rounded-full bg-[#374521] py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-[#2B3719]">
+                  {recommendationError && (
+                    <p role="alert" className="rounded-xl border border-[#F1C7C7] bg-[#FDE8E8] p-3 text-xs text-[#9F2525]">
+                      {recommendationError}
+                    </p>
+                  )}
+                  <button type="button" onClick={handleCreateSaleDraft} disabled={isSubmitting} className="w-full rounded-full bg-[#374521] py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-[#2B3719] disabled:opacity-60">
                     Susun draf penawaran
                   </button>
                 </>

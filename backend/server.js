@@ -628,10 +628,7 @@ app.get("/api/petani/:id", async (req, res) => {
     if (petaniRes.rows.length === 0) {
       return res.status(404).json({ status: "error", message: "Petani tidak ditemukan." });
     }
-    const blokRes = await pool.query(
-      "SELECT * FROM blok_lahan WHERE petani_id = $1 ORDER BY created_at DESC",
-      [req.params.id],
-    );
+    const blokRes = await pool.query("SELECT * FROM blok_lahan WHERE petani_id = $1 ORDER BY created_at DESC", [req.params.id]);
     res.json({ status: "success", data: { ...petaniRes.rows[0], blok_lahan: blokRes.rows } });
   } catch (err) {
     console.error("[GET /api/petani/:id]", err);
@@ -641,21 +638,15 @@ app.get("/api/petani/:id", async (req, res) => {
 
 app.post("/api/petani", async (req, res) => {
   try {
-    const {
-      kode_petani, nama_lengkap, no_hp, desa, kecamatan, kabupaten,
-      kode_wilayah, status_anggota, nomor_anggota, persetujuan_data,
-      nik, rekening_ewallet,
-      kode_blok, lokasi_blok, luas_ha, komoditas, tanggal_tanam, perkiraan_panen,
-    } = req.body;
+    const { kode_petani, nama_lengkap, no_hp, desa, kecamatan, kabupaten, kode_wilayah, status_anggota, nomor_anggota, persetujuan_data, nik, rekening_ewallet, kode_blok, lokasi_blok, luas_ha, komoditas, tanggal_tanam, perkiraan_panen } =
+      req.body;
 
     if (!nama_lengkap || !no_hp) {
       return res.status(400).json({ status: "error", message: "Nama lengkap dan nomor HP wajib diisi." });
     }
 
     const generatedKode = kode_petani || `PTN-${Date.now().toString().slice(-4)}`;
-    const normalizedStatus = ["member", "non-member", "baru"].includes(String(status_anggota || "").toLowerCase())
-      ? String(status_anggota).toLowerCase()
-      : "baru";
+    const normalizedStatus = ["member", "non-member", "baru"].includes(String(status_anggota || "").toLowerCase()) ? String(status_anggota).toLowerCase() : "baru";
 
     const petaniRes = await pool.query(
       `INSERT INTO petani (
@@ -663,11 +654,7 @@ app.post("/api/petani", async (req, res) => {
         kode_wilayah, status_anggota, nomor_anggota, persetujuan_data,
         nik, rekening_ewallet
       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
-      [
-        generatedKode, nama_lengkap, no_hp, desa || null, kecamatan || null, kabupaten || null,
-        kode_wilayah || null, normalizedStatus, nomor_anggota || null, persetujuan_data !== false,
-        nik || null, rekening_ewallet || null,
-      ],
+      [generatedKode, nama_lengkap, no_hp, desa || null, kecamatan || null, kabupaten || null, kode_wilayah || null, normalizedStatus, nomor_anggota || null, persetujuan_data !== false, nik || null, rekening_ewallet || null],
     );
 
     const petani = petaniRes.rows[0];
@@ -677,11 +664,7 @@ app.post("/api/petani", async (req, res) => {
       const blokRes = await pool.query(
         `INSERT INTO blok_lahan (petani_id, kode_blok, lokasi, luas_ha, komoditas, tanggal_tanam, perkiraan_panen)
          VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-        [
-          petani.id, kode_blok, lokasi_blok || desa || kabupaten || null,
-          Number(String(luas_ha || 0).replace(",", ".")), komoditas,
-          tanggal_tanam || null, perkiraan_panen || null,
-        ],
+        [petani.id, kode_blok, lokasi_blok || desa || kabupaten || null, Number(String(luas_ha || 0).replace(",", ".")), komoditas, tanggal_tanam || null, perkiraan_panen || null],
       );
       blokAwal = blokRes.rows[0];
     }
@@ -693,12 +676,74 @@ app.post("/api/petani", async (req, res) => {
   }
 });
 
+// Ubah data petani berdasarkan ID (mendukung PUT dan PATCH)
+async function updatePetaniHandler(req, res) {
+  const { id } = req.params;
+  const { nama_lengkap, no_hp, desa, kecamatan, kabupaten, kode_wilayah, status_anggota, nomor_anggota, persetujuan_data, nik, rekening_ewallet } = req.body;
+
+  // Normalisasi nilai status_anggota dari form UI ke format database
+  let normalizedStatus = null;
+  if (status_anggota !== undefined && status_anggota !== null) {
+    const raw = String(status_anggota).trim().toLowerCase();
+    if (raw === "anggota" || raw === "member") normalizedStatus = "member";
+    else if (raw === "non-anggota" || raw === "non-member") normalizedStatus = "non-member";
+    else if (raw === "baru") normalizedStatus = "baru";
+  }
+
+  try {
+    const result = await pool.query(
+      `UPDATE petani SET
+        nama_lengkap = COALESCE($1, nama_lengkap),
+        no_hp = COALESCE($2, no_hp),
+        desa = COALESCE($3, desa),
+        kecamatan = COALESCE($4, kecamatan),
+        kabupaten = COALESCE($5, kabupaten),
+        kode_wilayah = COALESCE($6, kode_wilayah),
+        status_anggota = COALESCE($7, status_anggota),
+        nomor_anggota = COALESCE($8, nomor_anggota),
+        persetujuan_data = COALESCE($9, persetujuan_data),
+        nik = COALESCE($10, nik),
+        rekening_ewallet = COALESCE($11, rekening_ewallet)
+      WHERE id = $12
+      RETURNING *`,
+      [
+        nama_lengkap ?? null,
+        no_hp ?? null,
+        desa ?? null,
+        kecamatan ?? null,
+        kabupaten ?? null,
+        kode_wilayah ?? null,
+        normalizedStatus,
+        nomor_anggota ?? null,
+        persetujuan_data !== undefined ? Boolean(persetujuan_data) : null,
+        nik ?? null,
+        rekening_ewallet ?? null,
+        id,
+      ],
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ status: "error", message: "Data petani tidak ditemukan." });
+    }
+
+    res.json({
+      status: "success",
+      message: "Data petani berhasil diperbarui.",
+      data: result.rows[0],
+    });
+  } catch (err) {
+    console.error("[PUT/PATCH /api/petani/:id]", err);
+    res.status(500).json({ status: "error", message: "Gagal memperbarui data petani." });
+  }
+}
+
+app.put("/api/petani/:id", updatePetaniHandler);
+app.patch("/api/petani/:id", updatePetaniHandler);
+
 app.get("/api/blok-lahan", async (req, res) => {
   const { petani_id } = req.query;
   try {
-    const result = petani_id
-      ? await pool.query("SELECT * FROM blok_lahan WHERE petani_id = $1 ORDER BY created_at DESC", [petani_id])
-      : await pool.query("SELECT * FROM blok_lahan ORDER BY created_at DESC");
+    const result = petani_id ? await pool.query("SELECT * FROM blok_lahan WHERE petani_id = $1 ORDER BY created_at DESC", [petani_id]) : await pool.query("SELECT * FROM blok_lahan ORDER BY created_at DESC");
     res.json({ status: "success", data: result.rows });
   } catch (err) {
     console.error("[GET /api/blok-lahan]", err);
@@ -742,9 +787,7 @@ app.delete("/api/blok-lahan/:id", async (req, res) => {
 app.get("/api/lot-panen", async (req, res) => {
   const { petani_id } = req.query;
   try {
-    const result = petani_id
-      ? await pool.query("SELECT * FROM lot_panen WHERE petani_id = $1 ORDER BY created_at DESC", [petani_id])
-      : await pool.query("SELECT * FROM lot_panen ORDER BY created_at DESC");
+    const result = petani_id ? await pool.query("SELECT * FROM lot_panen WHERE petani_id = $1 ORDER BY created_at DESC", [petani_id]) : await pool.query("SELECT * FROM lot_panen ORDER BY created_at DESC");
     res.json({ status: "success", data: result.rows });
   } catch (err) {
     console.error("[GET /api/lot-panen]", err);
@@ -755,9 +798,20 @@ app.get("/api/lot-panen", async (req, res) => {
 app.post("/api/lot-panen", async (req, res) => {
   try {
     const {
-      petani_id, blok_lahan_id, komoditas, varietas, mutu_grade, catatan_sortir,
-      berat_bersih_kg, tanggal_panen, sisa_umur_simpan_hari, biaya_produksi_total,
-      biaya_pasca_panen_per_kg, perkiraan_susut_persen, fee_koperasi_persen, foto_hasil_panen_url,
+      petani_id,
+      blok_lahan_id,
+      komoditas,
+      varietas,
+      mutu_grade,
+      catatan_sortir,
+      berat_bersih_kg,
+      tanggal_panen,
+      sisa_umur_simpan_hari,
+      biaya_produksi_total,
+      biaya_pasca_panen_per_kg,
+      perkiraan_susut_persen,
+      fee_koperasi_persen,
+      foto_hasil_panen_url,
     } = req.body;
 
     if (!petani_id || !komoditas || !mutu_grade || !berat_bersih_kg || !tanggal_panen || sisa_umur_simpan_hari == null) {
@@ -771,10 +825,20 @@ app.post("/api/lot-panen", async (req, res) => {
         biaya_pasca_panen_per_kg, perkiraan_susut_persen, fee_koperasi_persen, foto_hasil_panen_url
       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
       [
-        petani_id, blok_lahan_id || null, komoditas, varietas || null, mutu_grade, catatan_sortir || null,
-        Number(berat_bersih_kg), tanggal_panen, Number(sisa_umur_simpan_hari),
-        Number(biaya_produksi_total || 0), Number(biaya_pasca_panen_per_kg || 0),
-        Number(perkiraan_susut_persen || 0), Number(fee_koperasi_persen || 0), foto_hasil_panen_url || null,
+        petani_id,
+        blok_lahan_id || null,
+        komoditas,
+        varietas || null,
+        mutu_grade,
+        catatan_sortir || null,
+        Number(berat_bersih_kg),
+        tanggal_panen,
+        Number(sisa_umur_simpan_hari),
+        Number(biaya_produksi_total || 0),
+        Number(biaya_pasca_panen_per_kg || 0),
+        Number(perkiraan_susut_persen || 0),
+        Number(fee_koperasi_persen || 0),
+        foto_hasil_panen_url || null,
       ],
     );
     res.status(201).json({ status: "success", data: result.rows[0] });
@@ -807,10 +871,7 @@ app.get("/api/harga-pasar", async (req, res) => {
 
 app.post("/api/harga-pasar", async (req, res) => {
   try {
-    const {
-      komoditas, mutu_grade, satuan, tingkat_harga, wilayah,
-      harga, tanggal_data, hpp_hap, prakiraan_cuaca_3hari, kurs_usd_idr, sumber_data,
-    } = req.body;
+    const { komoditas, mutu_grade, satuan, tingkat_harga, wilayah, harga, tanggal_data, hpp_hap, prakiraan_cuaca_3hari, kurs_usd_idr, sumber_data } = req.body;
 
     if (!komoditas || !tingkat_harga || !wilayah || harga == null || !tanggal_data) {
       return res.status(400).json({ status: "error", message: "Data wajib harga pasar belum lengkap." });
@@ -822,10 +883,17 @@ app.post("/api/harga-pasar", async (req, res) => {
         harga, tanggal_data, hpp_hap, prakiraan_cuaca_3hari, kurs_usd_idr, sumber_data
       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
       [
-        komoditas, mutu_grade || null, satuan || "Rp/kg", String(tingkat_harga).toLowerCase(), wilayah,
-        Number(harga), tanggal_data, hpp_hap != null ? Number(hpp_hap) : null,
+        komoditas,
+        mutu_grade || null,
+        satuan || "Rp/kg",
+        String(tingkat_harga).toLowerCase(),
+        wilayah,
+        Number(harga),
+        tanggal_data,
+        hpp_hap != null ? Number(hpp_hap) : null,
         prakiraan_cuaca_3hari ? JSON.stringify(prakiraan_cuaca_3hari) : null,
-        kurs_usd_idr != null ? Number(kurs_usd_idr) : null, sumber_data || null,
+        kurs_usd_idr != null ? Number(kurs_usd_idr) : null,
+        sumber_data || null,
       ],
     );
     res.status(201).json({ status: "success", data: result.rows[0] });
@@ -888,10 +956,7 @@ app.get("/api/kebutuhan-pembeli", async (req, res) => {
 
 app.post("/api/kebutuhan-pembeli", async (req, res) => {
   try {
-    const {
-      pembeli_id, komoditas, mutu_grade, volume_kg, periode,
-      harga_beli_max, lokasi_terima, jadwal_terima, tempo_cara_bayar, masa_berlaku,
-    } = req.body;
+    const { pembeli_id, komoditas, mutu_grade, volume_kg, periode, harga_beli_max, lokasi_terima, jadwal_terima, tempo_cara_bayar, masa_berlaku } = req.body;
 
     if (!pembeli_id || !komoditas || !volume_kg || !harga_beli_max || !lokasi_terima || !tempo_cara_bayar || !masa_berlaku) {
       return res.status(400).json({ status: "error", message: "Data wajib kebutuhan pembeli belum lengkap." });
@@ -902,10 +967,7 @@ app.post("/api/kebutuhan-pembeli", async (req, res) => {
         pembeli_id, komoditas, mutu_grade, volume_kg, periode,
         harga_beli_max, lokasi_terima, jadwal_terima, tempo_cara_bayar, masa_berlaku
       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
-      [
-        pembeli_id, komoditas, mutu_grade || null, Number(volume_kg), periode || null,
-        Number(harga_beli_max), lokasi_terima, jadwal_terima || null, tempo_cara_bayar, masa_berlaku,
-      ],
+      [pembeli_id, komoditas, mutu_grade || null, Number(volume_kg), periode || null, Number(harga_beli_max), lokasi_terima, jadwal_terima || null, tempo_cara_bayar, masa_berlaku],
     );
     res.status(201).json({ status: "success", data: result.rows[0] });
   } catch (err) {
@@ -958,10 +1020,7 @@ app.get("/api/alat-pertanian", async (req, res) => {
 
 app.post("/api/alat-pertanian", async (req, res) => {
   try {
-    const {
-      penyedia_id, jenis_alat, kapasitas, tarif, satuan_tarif,
-      biaya_operator, biaya_bbm, biaya_antar_jemput, uang_muka, denda, ketentuan_batal,
-    } = req.body;
+    const { penyedia_id, jenis_alat, kapasitas, tarif, satuan_tarif, biaya_operator, biaya_bbm, biaya_antar_jemput, uang_muka, denda, ketentuan_batal } = req.body;
 
     if (!penyedia_id || !jenis_alat || tarif == null || !satuan_tarif) {
       return res.status(400).json({ status: "error", message: "penyedia_id, jenis_alat, tarif, dan satuan_tarif wajib diisi." });
@@ -973,9 +1032,17 @@ app.post("/api/alat-pertanian", async (req, res) => {
         biaya_operator, biaya_bbm, biaya_antar_jemput, uang_muka, denda, ketentuan_batal
       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
       [
-        penyedia_id, jenis_alat, kapasitas || null, Number(tarif), String(satuan_tarif).toLowerCase(),
-        Number(biaya_operator || 0), Number(biaya_bbm || 0), Number(biaya_antar_jemput || 0),
-        uang_muka != null ? Number(uang_muka) : null, denda != null ? Number(denda) : null, ketentuan_batal || null,
+        penyedia_id,
+        jenis_alat,
+        kapasitas || null,
+        Number(tarif),
+        String(satuan_tarif).toLowerCase(),
+        Number(biaya_operator || 0),
+        Number(biaya_bbm || 0),
+        Number(biaya_antar_jemput || 0),
+        uang_muka != null ? Number(uang_muka) : null,
+        denda != null ? Number(denda) : null,
+        ketentuan_batal || null,
       ],
     );
     res.status(201).json({ status: "success", data: result.rows[0] });
@@ -988,9 +1055,7 @@ app.post("/api/alat-pertanian", async (req, res) => {
 app.get("/api/jadwal-sewa-alat", async (req, res) => {
   const { petani_id } = req.query;
   try {
-    const result = petani_id
-      ? await pool.query("SELECT * FROM jadwal_sewa_alat WHERE petani_id = $1 ORDER BY tanggal_sewa DESC", [petani_id])
-      : await pool.query("SELECT * FROM jadwal_sewa_alat ORDER BY tanggal_sewa DESC");
+    const result = petani_id ? await pool.query("SELECT * FROM jadwal_sewa_alat WHERE petani_id = $1 ORDER BY tanggal_sewa DESC", [petani_id]) : await pool.query("SELECT * FROM jadwal_sewa_alat ORDER BY tanggal_sewa DESC");
     res.json({ status: "success", data: result.rows });
   } catch (err) {
     console.error("[GET /api/jadwal-sewa-alat]", err);
@@ -1007,11 +1072,7 @@ app.post("/api/jadwal-sewa-alat", async (req, res) => {
     const result = await pool.query(
       `INSERT INTO jadwal_sewa_alat (alat_id, petani_id, blok_lahan_id, tanggal_sewa, durasi, luas_ha, total_biaya, status)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
-      [
-        alat_id, petani_id, blok_lahan_id || null, tanggal_sewa, Number(durasi),
-        luas_ha != null ? Number(String(luas_ha).replace(",", ".")) : null,
-        Number(total_biaya || 0), status || "DRAF",
-      ],
+      [alat_id, petani_id, blok_lahan_id || null, tanggal_sewa, Number(durasi), luas_ha != null ? Number(String(luas_ha).replace(",", ".")) : null, Number(total_biaya || 0), status || "DRAF"],
     );
     res.status(201).json({ status: "success", data: result.rows[0] });
   } catch (err) {
@@ -1044,11 +1105,7 @@ app.post("/api/draf-keputusan", async (req, res) => {
     const result = await pool.query(
       `INSERT INTO draf_keputusan (nomor_draf, jenis, versi, status, angka_masukan, hasil_hitung, alasan_ai, peringatan_ai, dibuat_oleh)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-      [
-        generatedNomor, jenis, Number(versi || 1), status || "DRAF",
-        JSON.stringify(angka_masukan || {}), JSON.stringify(hasil_hitung || {}),
-        alasan_ai || null, peringatan_ai || null, dibuat_oleh || null,
-      ],
+      [generatedNomor, jenis, Number(versi || 1), status || "DRAF", JSON.stringify(angka_masukan || {}), JSON.stringify(hasil_hitung || {}), alasan_ai || null, peringatan_ai || null, dibuat_oleh || null],
     );
     res.status(201).json({ status: "success", data: result.rows[0] });
   } catch (err) {
@@ -1073,12 +1130,7 @@ app.post("/api/audit-log", async (req, res) => {
     const result = await pool.query(
       `INSERT INTO audit_log (draf_id, user_id, keputusan, nilai_lama, nilai_baru, alasan)
        VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
-      [
-        draf_id || null, user_id || null, keputusan || null,
-        nilai_lama ? JSON.stringify(nilai_lama) : null,
-        nilai_baru ? JSON.stringify(nilai_baru) : null,
-        alasan || null,
-      ],
+      [draf_id || null, user_id || null, keputusan || null, nilai_lama ? JSON.stringify(nilai_lama) : null, nilai_baru ? JSON.stringify(nilai_baru) : null, alasan || null],
     );
     res.status(201).json({ status: "success", data: result.rows[0] });
   } catch (err) {
